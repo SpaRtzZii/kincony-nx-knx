@@ -1,6 +1,6 @@
 .pio/
 .vscode/
-release/
+/release/
 *.zip
 *.knxprod
 *.bin
