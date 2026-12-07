@@ -1,15 +1,23 @@
-// Réseau (W5500), OTA, page web d'état et écran OLED.
+// Réseau (Ethernet W5500 + Wi-Fi optionnel), OTA, page web, écran OLED.
+// Aucun service cloud : rien n'est envoyé hors du réseau local (hors NTP si choisi).
 #include "net.h"
 #include <ETH.h>
+#include <WiFi.h>
 #include <SPI.h>
 #include <ESPmDNS.h>
 #include <ArduinoOTA.h>
 #include <WebServer.h>
 #include <Preferences.h>
 #include "config.h"
+#include "settings.h"
 #include "nx_bus.h"
 #include "knx_app.h"
 #include "modbus_tcp.h"
+#include "features/sdlog.h"
+#include "features/lora_tx.h"
+#include "features/env_sensor.h"
+#include "features/gpio_io.h"
+#include "features/timesrc.h"
 #if OLED_ENABLED
 #include <Wire.h>
 #include <U8g2lib.h>
@@ -19,34 +27,87 @@ namespace net
 {
     namespace
     {
-        volatile bool gotIp = false;
+        volatile bool ethIp = false;
+        volatile bool ethLink = false;
+        volatile bool wifiIp = false;
+        bool wifiStarted = false;
+        uint32_t bootMs = 0;
         WebServer web(80);
         bool servicesUp = false;
 #if OLED_ENABLED
         U8G2_SSD1306_128X64_NONAME_F_HW_I2C oled(U8G2_R0, U8X8_PIN_NONE);
         bool oledOk = false;
+        bool oledOn = true;
 #endif
+
+        IPAddress toIp(uint32_t v) { return IPAddress(v >> 24, (v >> 16) & 0xFF, (v >> 8) & 0xFF, v & 0xFF); }
 
         void onEvent(arduino_event_id_t event, arduino_event_info_t)
         {
             switch (event)
             {
             case ARDUINO_EVENT_ETH_START:
-                ETH.setHostname(HOSTNAME);
+                ETH.setHostname(cfg.hostname);
                 break;
             case ARDUINO_EVENT_ETH_CONNECTED:
+                ethLink = true;
                 Serial.println("[ETH] lien actif");
                 break;
             case ARDUINO_EVENT_ETH_GOT_IP:
                 Serial.printf("[ETH] IP %s\n", ETH.localIP().toString().c_str());
-                gotIp = true;
+                ethIp = true;
                 break;
             case ARDUINO_EVENT_ETH_DISCONNECTED:
+                ethLink = false;
+                ethIp = false;
                 Serial.println("[ETH] lien perdu");
+                break;
+            case ARDUINO_EVENT_WIFI_STA_GOT_IP:
+                wifiIp = true;
+                Serial.printf("[WiFi] IP %s\n", WiFi.localIP().toString().c_str());
+                break;
+            case ARDUINO_EVENT_WIFI_STA_DISCONNECTED:
+                wifiIp = false;
                 break;
             default:
                 break;
             }
+        }
+
+        void startWifi()
+        {
+            Preferences p;
+            p.begin("nx", true);
+            String ssid = p.getString("wssid", ""), pass = p.getString("wpass", "");
+            p.end();
+            if (!ssid.length())
+            {
+                Serial.println("[WiFi] aucun identifiant : à saisir sur la page web");
+                return;
+            }
+            WiFi.mode(WIFI_STA);
+            WiFi.setHostname(cfg.hostname);
+            WiFi.setAutoReconnect(true);
+            WiFi.begin(ssid.c_str(), pass.c_str());
+            wifiStarted = true;
+            Serial.printf("[WiFi] connexion à « %s »\n", ssid.c_str());
+        }
+
+        void stopWifi()
+        {
+            WiFi.disconnect(true);
+            WiFi.mode(WIFI_OFF);
+            wifiStarted = false;
+            wifiIp = false;
+        }
+
+        // ---------------------------------------------------------------- web
+        bool auth()
+        {
+            if (!cfg.webPass[0] || web.authenticate("admin", cfg.webPass))
+                return true;
+            web.requestAuthentication(BASIC_AUTH, "Kincony Nx");
+            return false;
         }
 
         String htmlEscape(const String& s)
@@ -57,32 +118,50 @@ namespace net
                 if (ch == '<') o += "&lt;";
                 else if (ch == '>') o += "&gt;";
                 else if (ch == '&') o += "&amp;";
+                else if (ch == '\'') o += "&#39;";
                 else o += ch;
             }
             return o;
         }
 
+        String onOff(bool b) { return b ? "actif" : "désactivé"; }
+
         void handleRoot()
         {
+            if (!auth()) return;
             nx::Snapshot s;
             nx::snapshot(s, true);
+            const int nbCh = nx::chipCount() * 10;
             String h;
-            h.reserve(12000);
+            h.reserve(14000);
             h += F("<!DOCTYPE html><html lang='fr'><head><meta charset='utf-8'>"
                    "<meta name='viewport' content='width=device-width,initial-scale=1'>"
-                   "<meta http-equiv='refresh' content='5'><title>Kincony Nx KNX</title>"
+                   "<meta http-equiv='refresh' content='10'><title>Kincony Nx KNX</title>"
                    "<style>body{font-family:sans-serif;margin:1em}table{border-collapse:collapse}"
                    "td,th{border:1px solid #ccc;padding:2px 6px;text-align:right}"
                    "th{background:#eee}.k{text-align:left}</style></head><body>");
-            const int nbCh = nx::chipCount() * 10;
             h += "<h2>Kincony " + String(nx::modelName()) + " – KNX/IP + Modbus TCP</h2><p>";
-            h += "Firmware " FW_VERSION_STR " · IP " + ETH.localIP().toString();
-            h += " · Mesures : " + String(nx::online() ? "OK" : "<b>DÉFAUT</b>");
-            h += " · Modbus TCP : " + String(mbtcp::clients()) + " client(s), " + String(mbtcp::requests()) + " requêtes";
+            h += "Firmware " FW_VERSION_STR " · " + htmlEscape(cfg.hostname);
+            h += " · Ethernet " + (ethIp ? ETH.localIP().toString() : String("—"));
+            if (cfg.wifiMode)
+                h += " · Wi-Fi " + (wifiIp ? WiFi.localIP().toString() : String("—"));
+            h += "<br>Mesures : " + String(nx::online() ? "OK" : "<b>DÉFAUT</b>");
+            h += " · Modbus TCP " + (cfg.modbusEnable ? String(mbtcp::clients()) + " client(s)" : String("désactivé"));
+            h += " · Heure : " + (timesrc::valid() ? timesrc::now("%d/%m/%Y %H:%M") : String("inconnue"));
             h += "<br>KNX : " + knxapp::individualAddress();
-            h += knxapp::configured() ? " (configuré)" : " (<b>non configuré</b>)";
+            h += knxapp::configured() ? " (configuré)" : " (<b>non configuré</b> – réglages par défaut)";
             h += knxapp::progMode() ? " · <b>PROGRAMMATION</b>" : "";
-            h += " · <a href='/prog'>basculer le mode programmation</a></p>";
+            h += " · <a href='/prog'>basculer le mode programmation</a>";
+            h += "<br>SD : " + (cfg.sdEnable ? (sdlog::isMounted() ? String("<a href='/sd'>fichiers</a>") : String("<b>erreur</b>")) : String("désactivée"));
+            h += " · LoRa : " + (cfg.loraEnable ? (lora_tx::ready() ? String(lora_tx::framesSent()) + " trame(s)" : String("<b>module absent</b>")) : String("désactivé"));
+            h += " · I2C : " + String(env_sensor::name());
+            if (env_sensor::available())
+                h += " " + String(env_sensor::temperature(), 1) + " °C / " + String(env_sensor::humidity(), 0) + " %";
+            for (int i = 0; i < gpio_io::COUNT; i++)
+                if (cfg.gpio[i].mode)
+                    h += " · GPIO" + String(gpio_io::pin(i)) + " " + (gpio_io::state(i) ? "1" : "0");
+            h += "</p>";
+
             {
                 uint8_t stored = storedModel();
                 uint8_t ets = knxapp::modelChips();
@@ -96,14 +175,21 @@ namespace net
                          names[i] + "</option>";
                 h += "</select> <button>Enregistrer et redémarrer</button></form>";
             }
-            h += "<p><i>Énergie affichée au format flottant (firmware ARM récent).</i></p>";
+            if (cfg.wifiMode)
+            {
+                Preferences p;
+                p.begin("nx", true);
+                String ssid = p.getString("wssid", "");
+                p.end();
+                h += "<form method='post' action='/wifi'>Wi-Fi : SSID <input name='s' value='" + htmlEscape(ssid) +
+                     "'> mot de passe <input type='password' name='p'> <button>Enregistrer et redémarrer</button></form>";
+            }
+
             h += "<table><tr><th>Puce</th><th>Tension V</th><th>Fréq. Hz</th><th>Temp. °C</th><th>FP</th><th>Énergie kWh</th></tr>";
             for (int c = 0; c < nx::chipCount(); c++)
-            {
                 h += "<tr><td>" + String(c + 1) + (s.chipValid[c] ? "" : " ⚠") + "</td><td>" + String(s.voltage[c], 1) +
                      "</td><td>" + String(s.frequency[c], 2) + "</td><td>" + String(s.temperature[c], 1) +
                      "</td><td>" + String(s.powerFactor[c], 2) + "</td><td>" + String(s.energySum[c], 3) + "</td></tr>";
-            }
             h += "</table><br><table><tr><th>Circuit</th><th class='k'>Nom (ETS)</th><th>KNX</th><th>Courant A</th>"
                  "<th>Puissance W</th><th>Énergie kWh</th><th>Registres</th></tr>";
             for (int n = 0; n < nbCh; n++)
@@ -114,16 +200,21 @@ namespace net
                      "</td><td>" + String(s.power[n], 1) + "</td><td>" + String(s.energy[n], 3) + "</td><td>" +
                      String(b + 2 * i) + " / " + String(b + 20 + 2 * i) + " / " + String(b + 40 + 2 * i) + "</td></tr>";
             }
-            h += "</table></body></html>";
+            h += "</table><p><i>Énergie au format flottant (firmware ARM récent). Aucun service cloud.</i></p></body></html>";
             web.send(200, "text/html; charset=utf-8", h);
         }
 
         void handleJson()
         {
+            if (!auth()) return;
             nx::Snapshot s;
             nx::snapshot(s, true);
             String j = "{\"model\":\"" + String(nx::modelName()) + "\",\"online\":" +
-                       String(nx::online() ? "true" : "false") + ",\"chips\":[";
+                       String(nx::online() ? "true" : "false");
+            if (env_sensor::available())
+                j += ",\"temperature\":" + String(env_sensor::temperature(), 1) + ",\"humidity\":" +
+                     String(env_sensor::humidity(), 1);
+            j += ",\"chips\":[";
             for (int c = 0; c < nx::chipCount(); c++)
             {
                 if (c) j += ",";
@@ -142,36 +233,79 @@ namespace net
             web.send(200, "application/json", j);
         }
 
+        void handleSd()
+        {
+            if (!auth()) return;
+            if (web.hasArg("f"))
+            {
+                File f = sdlog::open(web.arg("f"));
+                if (!f)
+                    return web.send(404, "text/plain", "Fichier introuvable");
+                web.sendHeader("Content-Disposition", "attachment; filename=" + web.arg("f"));
+                web.streamFile(f, "text/csv");
+                f.close();
+                return;
+            }
+            web.send(200, "text/html; charset=utf-8",
+                     "<meta charset='utf-8'><h3>Carte SD – journaux</h3>" + sdlog::listHtml() + "<a href='/'>retour</a>");
+        }
+
+        void restartPage()
+        {
+            web.send(200, "text/html; charset=utf-8", "<meta http-equiv='refresh' content='10;url=/'>Enregistré, redémarrage…");
+            delay(500);
+            ESP.restart();
+        }
+
         void startServices()
         {
-            MDNS.begin(HOSTNAME);
-            MDNS.addService("http", "tcp", 80);
-            MDNS.addService("modbus", "tcp", MBTCP_PORT);
+            MDNS.begin(cfg.hostname);
+            if (cfg.webEnable)
+                MDNS.addService("http", "tcp", 80);
+            if (cfg.modbusEnable)
+                MDNS.addService("modbus", "tcp", cfg.modbusPort);
 
-            ArduinoOTA.setHostname(HOSTNAME);
-            ArduinoOTA.onStart([]() { Serial.println("[OTA] début"); });
-            ArduinoOTA.onEnd([]() { Serial.println("[OTA] terminé"); });
-            ArduinoOTA.begin();
+            if (cfg.otaEnable)
+            {
+                ArduinoOTA.setHostname(cfg.hostname);
+                if (cfg.webPass[0])
+                    ArduinoOTA.setPassword(cfg.webPass);
+                ArduinoOTA.onStart([]() { Serial.println("[OTA] début"); });
+                ArduinoOTA.onEnd([]() { Serial.println("[OTA] terminé"); });
+                ArduinoOTA.begin();
+            }
 
-            web.on("/", handleRoot);
-            web.on("/json", handleJson);
-            web.on("/prog", []() {
-                knxapp::toggleProgMode();
-                web.sendHeader("Location", "/");
-                web.send(303);
-            });
-            web.on("/model", []() {
-                uint8_t m = nx::modelToChips(web.arg("m").toInt());
-                Preferences p;
-                p.begin("nx", false);
-                p.putUChar("chips", m);
-                p.end();
-                web.send(200, "text/html; charset=utf-8",
-                         "<meta http-equiv='refresh' content='8;url=/'>Enregistré, redémarrage…");
-                delay(500);
-                ESP.restart();
-            });
-            web.begin();
+            if (cfg.webEnable)
+            {
+                web.on("/", handleRoot);
+                web.on("/json", handleJson);
+                web.on("/sd", handleSd);
+                web.on("/prog", []() {
+                    if (!auth()) return;
+                    knxapp::toggleProgMode();
+                    web.sendHeader("Location", "/");
+                    web.send(303);
+                });
+                web.on("/model", []() {
+                    if (!auth()) return;
+                    Preferences p;
+                    p.begin("nx", false);
+                    p.putUChar("chips", nx::modelToChips(web.arg("m").toInt()));
+                    p.end();
+                    restartPage();
+                });
+                web.on("/wifi", HTTP_POST, []() {
+                    if (!auth()) return;
+                    Preferences p;
+                    p.begin("nx", false);
+                    p.putString("wssid", web.arg("s"));
+                    if (web.arg("p").length())
+                        p.putString("wpass", web.arg("p"));
+                    p.end();
+                    restartPage();
+                });
+                web.begin();
+            }
             servicesUp = true;
         }
 
@@ -184,21 +318,33 @@ namespace net
             if (millis() - last < 1000)
                 return;
             last = millis();
+            bool wantOn = !cfg.oledTimeoutMin || knxapp::progMode() ||
+                          millis() - bootMs < cfg.oledTimeoutMin * 60000UL;
+            if (wantOn != oledOn)
+            {
+                oled.setPowerSave(!wantOn);
+                oledOn = wantOn;
+            }
+            if (!oledOn)
+                return;
             nx::Snapshot s;
             nx::snapshot(s, true);
             float total = 0;
-            for (int n = 0; n < 60; n++)
+            for (int n = 0; n < nx::chipCount() * 10; n++)
                 total += s.power[n];
             oled.clearBuffer();
             oled.setFont(u8g2_font_6x10_tf);
             String l1 = String("Kincony ") + nx::modelName() + " KNX+Modbus";
             oled.drawStr(0, 10, l1.c_str());
-            oled.drawStr(0, 22, gotIp ? ETH.localIP().toString().c_str() : "pas de reseau");
+            String ip = ethIp ? ETH.localIP().toString() : wifiIp ? "W " + WiFi.localIP().toString() : String("pas de reseau");
+            oled.drawStr(0, 22, ip.c_str());
             String l3 = "KNX " + knxapp::individualAddress() + (knxapp::progMode() ? " PROG" : "");
             oled.drawStr(0, 34, l3.c_str());
             String l4 = String("Mesures ") + (nx::online() ? "OK" : "DEFAUT") + " TCP:" + String(mbtcp::clients());
             oled.drawStr(0, 46, l4.c_str());
             String l5 = "Total " + String(total, 0) + " W";
+            if (env_sensor::available())
+                l5 += " " + String(env_sensor::temperature(), 1) + "C";
             oled.drawStr(0, 58, l5.c_str());
             oled.sendBuffer();
 #endif
@@ -216,36 +362,71 @@ namespace net
 
     void begin()
     {
+        bootMs = millis();
+        Wire.begin(I2C_PIN_SDA, I2C_PIN_SCL);   // bus I2C partagé : OLED + capteur
 #if OLED_ENABLED
-        Wire.begin(I2C_PIN_SDA, I2C_PIN_SCL);
-        Wire.beginTransmission(0x3C);
-        oledOk = Wire.endTransmission() == 0;
-        if (oledOk)
-            oled.begin();
+        if (cfg.oledEnable)
+        {
+            Wire.beginTransmission(0x3C);
+            oledOk = Wire.endTransmission() == 0;
+            if (oledOk)
+            {
+                oled.begin();
+                oled.setFlipMode(cfg.oledFlip);
+                oled.setContrast(cfg.oledContrast);
+            }
+        }
 #endif
         Network.onEvent(onEvent);
         ETH.begin(ETH_PHY_W5500, ETH_PHY_ADDR_W5500, ETH_PIN_CS, ETH_PIN_IRQ, ETH_PIN_RST,
                   SPI3_HOST, ETH_PIN_SCK, ETH_PIN_MISO, ETH_PIN_MOSI);
+        if (!cfg.dhcp && cfg.ip)
+            ETH.config(toIp(cfg.ip), toIp(cfg.gw), toIp(cfg.mask), toIp(cfg.dns));
+        if (cfg.wifiMode == 2)
+            startWifi();
     }
 
     bool waitForIp(uint32_t timeoutMs)
     {
         uint32_t t0 = millis();
-        while (!gotIp && millis() - t0 < timeoutMs)
+        while (!ethIp && !wifiIp && millis() - t0 < timeoutMs)
             delay(50);
-        return gotIp;
+        return ethIp || wifiIp;
     }
 
-    bool connected() { return gotIp; }
+    bool connected() { return ethIp || wifiIp; }
+    bool ethUp() { return ethIp; }
+    bool wifiUp() { return wifiIp; }
 
     void loop()
     {
-        if (gotIp && !servicesUp)
+        // Wi-Fi de secours : démarre si Ethernet n'a pas d'adresse depuis 30 s, s'arrête au retour d'Ethernet
+        if (cfg.wifiMode == 1)
+        {
+            static uint32_t ethDownSince = 0;
+            if (ethIp)
+            {
+                ethDownSince = 0;
+                if (wifiStarted)
+                    stopWifi();
+            }
+            else
+            {
+                if (!ethDownSince)
+                    ethDownSince = millis();
+                if (!wifiStarted && millis() - ethDownSince > 30000)
+                    startWifi();
+            }
+        }
+
+        if (connected() && !servicesUp)
             startServices();
         if (servicesUp)
         {
-            ArduinoOTA.handle();
-            web.handleClient();
+            if (cfg.otaEnable)
+                ArduinoOTA.handle();
+            if (cfg.webEnable)
+                web.handleClient();
         }
         drawOled();
     }

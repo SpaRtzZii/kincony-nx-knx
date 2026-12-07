@@ -28,11 +28,35 @@
 // ---- I2C / écran OLED SSD1306 128×64 (optionnel) ----
 #define I2C_PIN_SDA        18
 #define I2C_PIN_SCL        17
+
+// ---- LoRa (SX1278, bus SPI2/FSPI) ----
+#define LORA_PIN_SCK       13
+#define LORA_PIN_MOSI      12
+#define LORA_PIN_MISO      11
+#define LORA_PIN_CS        14
+#define LORA_PIN_RST       21
+#define LORA_PIN_DIO0      47
+
+// ---- Carte SD : brochage SPI de la carte, exploité en SDMMC 1 bit ----
+// (SCK->CLK, MOSI->CMD, MISO->D0, CS->D3 maintenu haut). Les deux bus SPI
+// généraux sont déjà pris par le W5500 et le LoRa.
+#define SD_PIN_CLK         39
+#define SD_PIN_CMD         40
+#define SD_PIN_D0          38
+#define SD_PIN_D3          48
+#define SD_PIN_DETECT      8
+
+// ---- GPIO libres (sans résistance de rappel sur la carte) ----
+#define FREE_GPIO_A        15
+#define FREE_GPIO_B        16
+
+// ---- Heure locale (horodatage SD) ----
+#define LOCAL_TZ           "CET-1CEST,M3.5.0,M10.5.0/3"
 #define OLED_ENABLED       1
 
 // ---- Bouton de programmation KNX ----
 // GPIO0 = bouton BOOT/DOWNLOAD de la carte (sans effet sur le flash une fois démarré).
-// Alternative : GPIO16 (libre, pull-up interne) vers GND.
+// Le bouton peut aussi être remplacé par la page web ou la commande série « p ».
 #define KNX_PROG_PIN       0
 
 // ---- Lecture des mesures ----

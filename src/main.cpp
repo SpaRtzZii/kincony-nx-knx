@@ -12,6 +12,12 @@
 #include "modbus_tcp.h"
 #include "knx_app.h"
 #include "net.h"
+#include "settings.h"
+#include "features/gpio_io.h"
+#include "features/env_sensor.h"
+#include "features/sdlog.h"
+#include "features/lora_tx.h"
+#include "features/timesrc.h"
 
 static void serialCommands()
 {
@@ -46,18 +52,24 @@ void setup()
     Serial.println("Commandes série : p = mode programmation KNX, s = état, r = redémarrage");
     ArduinoPlatform::SerialDebug = &Serial;
 
-    knxapp::setup();       // mémoire ETS, objets
+    knxapp::setup();       // mémoire ETS, objets, réglages (cfg) depuis ETS
 
     // Modèle : paramètre ETS > réglage de la page web > détection automatique
     uint8_t chips = knxapp::modelChips();
     if (!chips)
         chips = net::storedModel();
     nx::begin(chips);      // lecture des puces en tâche de fond
-    net::begin();          // W5500
+    net::begin();          // I2C/OLED, Ethernet (DHCP ou IP fixe), Wi-Fi
+    timesrc::begin();
+    gpio_io::begin();
+    env_sensor::begin();
+    sdlog::begin();
+    lora_tx::begin();
 
     if (net::waitForIp(15000))
     {
-        mbtcp::begin();
+        if (cfg.modbusEnable)
+            mbtcp::begin(cfg.modbusPort);
         knxapp::start();
     }
     else
@@ -70,10 +82,15 @@ void loop()
 {
     if (net::connected() && !knxapp::started())
     {
-        mbtcp::begin();
+        if (cfg.modbusEnable)
+            mbtcp::begin(cfg.modbusPort);
         knxapp::start();
     }
     knxapp::loop();
     net::loop();
+    gpio_io::loop();
+    env_sensor::loop();
+    sdlog::loop();
+    lora_tx::loop();
     serialCommands();
 }

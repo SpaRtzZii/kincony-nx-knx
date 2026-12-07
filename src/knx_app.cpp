@@ -6,6 +6,13 @@
 #include "config.h"
 #include "knxprod.h"
 #include "nx_bus.h"
+#include "settings.h"
+#include "net.h"
+#include "features/gpio_io.h"
+#include "features/env_sensor.h"
+#include "features/sdlog.h"
+#include "features/lora_tx.h"
+#include "features/timesrc.h"
 
 namespace knxapp
 {
@@ -97,6 +104,20 @@ namespace knxapp
             uint16_t n = go.asap();
             if (n == KO_RESET_ALL)
                 return onResetAll(go);
+            if (n == KO_G15CMD || n == KO_G16CMD)
+                return gpio_io::set(n == KO_G15CMD ? 0 : 1, go.value(DPT_Switch));
+            if (n == KO_DATETIME)
+            {
+                if (cfg.timeSource == 1)
+                    timesrc::setLocal((struct tm)go.value(DPT_DateTime));
+                return;
+            }
+            if (n == KO_LORASEND)
+            {
+                if (go.value(DPT_Trigger))
+                    lora_tx::sendNow();
+                return;
+            }
             if (!go.value(DPT_Reset))
                 return;
             if (n >= KO_CHIP_BASE && n < KO_CH_BASE)
@@ -110,6 +131,73 @@ namespace knxapp
                 int ch = (n - KO_CH_BASE) / KO_CH_STEP;
                 if ((n - KO_CH_BASE) % KO_CH_STEP == KOCH_RESET)
                     nx::writeCoil(526 + ch);         // 526…585 : puce (ch/10), circuit (ch%10)
+            }
+        }
+
+        void readText(char* dst, size_t len, uint32_t addr)
+        {
+            memcpy(dst, knx.paramData(addr), len - 1);
+            dst[len - 1] = 0;
+        }
+
+        // Copie des paramètres ETS dans la structure de réglages commune
+        void readSettings()
+        {
+            cfg.dhcp = knx.paramByte(P_IpMode) == 0;
+            cfg.ip = knx.paramInt(P_IpAddr);
+            cfg.mask = knx.paramInt(P_IpMask);
+            cfg.gw = knx.paramInt(P_IpGw);
+            cfg.dns = knx.paramInt(P_IpDns);
+            readText(cfg.hostname, sizeof cfg.hostname, P_Hostname);
+            if (!cfg.hostname[0])
+                strcpy(cfg.hostname, HOSTNAME);
+            cfg.wifiMode = knx.paramByte(P_WifiMode);
+
+            cfg.modbusEnable = knx.paramByte(P_MbEnable);
+            cfg.modbusPort = knx.paramWord(P_MbPort);
+            cfg.webEnable = knx.paramByte(P_WebEnable);
+            cfg.otaEnable = knx.paramByte(P_OtaEnable);
+            readText(cfg.webPass, sizeof cfg.webPass, P_WebPass);
+
+            cfg.timeSource = knx.paramByte(P_TimeSrc);
+            readText(cfg.ntpServer, sizeof cfg.ntpServer, P_NtpServer);
+
+            cfg.oledEnable = knx.paramByte(P_OledEnable);
+            cfg.oledFlip = knx.paramByte(P_OledRot);
+            cfg.oledContrast = knx.paramByte(P_OledContrast);
+            cfg.oledTimeoutMin = knx.paramByte(P_OledTimeout);
+
+            cfg.sdEnable = knx.paramByte(P_SdEnable);
+            cfg.sdIntervalMin = knx.paramByte(P_SdInterval);
+            cfg.sdContent = knx.paramByte(P_SdContent);
+            cfg.sdKeepFiles = knx.paramWord(P_SdKeep);
+
+            cfg.loraEnable = knx.paramByte(P_LoraEnable);
+            cfg.loraFreq = knx.paramByte(P_LoraFreq);
+            cfg.loraSF = knx.paramByte(P_LoraSF);
+            cfg.loraBW = knx.paramByte(P_LoraBW);
+            cfg.loraPower = knx.paramByte(P_LoraPower);
+            cfg.loraSync = knx.paramByte(P_LoraSync);
+            cfg.loraIntervalS = knx.paramWord(P_LoraInterval);
+            cfg.loraContent = knx.paramByte(P_LoraContent);
+
+            cfg.i2cSensor = knx.paramByte(P_I2cSensor);
+            cfg.tempOffset10 = (int16_t)knx.paramWord(P_I2cTempOff);
+            cfg.tempThr10 = knx.paramWord(P_I2cTempThr);
+            cfg.humThr = knx.paramWord(P_I2cHumThr);
+            cfg.envCycleS = knx.paramWord(P_I2cCycle);
+
+            const uint32_t gp[2][6] = {
+                {P_G15Mode, P_G15Invert, P_G15Pullup, P_G15Debounce, P_G15Cycle, P_G15Start},
+                {P_G16Mode, P_G16Invert, P_G16Pullup, P_G16Debounce, P_G16Cycle, P_G16Start}};
+            for (int i = 0; i < 2; i++)
+            {
+                cfg.gpio[i].mode = knx.paramByte(gp[i][0]);
+                cfg.gpio[i].invert = knx.paramByte(gp[i][1]);
+                cfg.gpio[i].pullup = knx.paramByte(gp[i][2]);
+                cfg.gpio[i].debounceMs = knx.paramWord(gp[i][3]);
+                cfg.gpio[i].cycleS = knx.paramWord(gp[i][4]);
+                cfg.gpio[i].startup = knx.paramByte(gp[i][5]);
             }
         }
 
@@ -131,6 +219,17 @@ namespace knxapp
             knx.getGroupObject(KO_TOTAL_POWER).dataPointType(Dpt(14, 56));
             knx.getGroupObject(KO_RESET_ALL).dataPointType(DPT_Reset);
             knx.getGroupObject(KO_RESET_ALL).callback(onGroupWrite);
+            knx.getGroupObject(KO_ETHLINK).dataPointType(DPT_Switch);
+            knx.getGroupObject(KO_WIFILINK).dataPointType(DPT_Switch);
+            knx.getGroupObject(KO_SDERROR).dataPointType(DPT_Alarm);
+            knx.getGroupObject(KO_I2CTEMP).dataPointType(DPT_Value_Temp);
+            knx.getGroupObject(KO_I2CHUM).dataPointType(DPT_Value_Humidity);
+            knx.getGroupObject(KO_DATETIME).dataPointType(DPT_DateTime);
+            knx.getGroupObject(KO_LORASEND).dataPointType(DPT_Trigger);
+            for (uint16_t k : {KO_DATETIME, KO_LORASEND, KO_G15CMD, KO_G16CMD})
+                knx.getGroupObject(k).callback(onGroupWrite);
+            for (uint16_t k : {KO_G15STATE, KO_G16STATE, KO_G15CMD, KO_G16CMD})
+                knx.getGroupObject(k).dataPointType(DPT_Switch);
             for (int c = 0; c < NX_MAX_CHIPS; c++)
             {
                 knx.getGroupObject(KO_CHIP(c, VOLTAGE)).dataPointType(Dpt(14, 27));
@@ -241,6 +340,55 @@ namespace knxapp
                     knx.paramWord(P_TotPowThr), knx.paramWord(P_TotCycle));
         }
 
+        // États des fonctions matérielles (envoi sur changement, plus cycliques éventuels)
+        void processFeatures()
+        {
+            auto onChange = [](uint16_t ko, bool v, Tx& t) {
+                if (!t.sent || (t.last != 0) != v)
+                {
+                    if (!takeToken())
+                        return;
+                    knx.getGroupObject(ko).value(v, DPT_Switch);
+                    t.last = v;
+                    t.sent = true;
+                    t.ms = millis();
+                }
+            };
+            onChange(KO_ETHLINK, net::ethUp(), tx[KO_ETHLINK]);
+            if (cfg.wifiMode)
+                onChange(KO_WIFILINK, net::wifiUp(), tx[KO_WIFILINK]);
+            if (cfg.sdEnable && (!tx[KO_SDERROR].sent || (tx[KO_SDERROR].last != 0) != sdlog::hasError()) && takeToken())
+            {
+                knx.getGroupObject(KO_SDERROR).value(sdlog::hasError(), DPT_Alarm);
+                tx[KO_SDERROR] = {(float)sdlog::hasError(), millis(), true};
+            }
+
+            const uint16_t states[2] = {KO_G15STATE, KO_G16STATE};
+            for (int i = 0; i < 2; i++)
+            {
+                if (!cfg.gpio[i].mode)
+                    continue;
+                Tx& t = tx[states[i]];
+                bool v = gpio_io::state(i);
+                bool cyc = cfg.gpio[i].cycleS && millis() - t.ms >= cfg.gpio[i].cycleS * 1000UL;
+                if ((gpio_io::takeChanged(i) || !t.sent || cyc) || (t.sent && (t.last != 0) != v))
+                {
+                    if (takeToken())
+                    {
+                        knx.getGroupObject(states[i]).value(v, DPT_Switch);
+                        t = {(float)v, millis(), true};
+                    }
+                }
+            }
+
+            if (cfg.i2cSensor && env_sensor::available() && env_sensor::takeFresh())
+            {
+                float t = env_sensor::temperature(), h = env_sensor::humidity();
+                publish(KO_I2CTEMP, KNXValue(t), DPT_Value_Temp, t, cfg.tempThr10 / 10.0f, cfg.envCycleS);
+                publish(KO_I2CHUM, KNXValue(h), DPT_Value_Humidity, h, cfg.humThr, cfg.envCycleS);
+            }
+        }
+
         void progLedOn() { Serial.println("[KNX] mode programmation ACTIF"); }
         void progLedOff() { Serial.println("[KNX] mode programmation inactif"); }
     } // namespace
@@ -266,6 +414,7 @@ namespace knxapp
         appOk = knx.configured() && checkApplication();
         if (appOk)
         {
+            readSettings();
             readParams();
             initObjects();
             Serial.printf("[KNX] configuré – adresse %s\n", individualAddress().c_str());
@@ -320,6 +469,7 @@ namespace knxapp
             lastSnapStamp = stamp;
             lastPass = now;
             processMeasurements();
+            processFeatures();
         }
     }
 

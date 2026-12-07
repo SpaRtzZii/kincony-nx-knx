@@ -65,10 +65,14 @@ namespace mbtcp
         }
     }
 
-    void begin()
+    void begin(uint16_t port)
     {
+        static bool started = false;
+        if (started)
+            return;
+        started = true;
         server.registerWorker(ANY_SERVER, ANY_FUNCTION_CODE, &handle);
-        server.start(MBTCP_PORT, MBTCP_MAX_CLIENTS, MBTCP_IDLE_TIMEOUT, 0);
+        server.start(port ? port : MBTCP_PORT, MBTCP_MAX_CLIENTS, MBTCP_IDLE_TIMEOUT, 0);
     }
 
     uint32_t requests() { return reqCount; }

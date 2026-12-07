@@ -14,4 +14,11 @@ La version de l'application ETS (`APP_VERSION` dans `tools/gen_knx.py`) n'augmen
 - Application ETS en français générée par `tools/gen_knx.py`, avec noms de circuits.
 - Configurations Home Assistant par modèle.
 - Paquet de release au format OpenKNX (`content.xml`, `factory.bin`) pour l'OpenKNX Toolbox.
-- Page web d'état, OTA, écran OLED.
+- Page web d'état (mot de passe optionnel), OTA, écran OLED (orientation, contraste, extinction).
+- Ethernet en DHCP ou IP fixe, Wi-Fi optionnel (secours ou permanent).
+- Carte SD : journal CSV horodaté (heure KNX ou NTP), téléchargement par la page web.
+- LoRa (SX1278) : émission périodique des mesures en trames texte.
+- Capteur I2C température/humidité (SHT3x, SHT4x, AHT10/20).
+- GPIO 15 et 16 : entrée binaire ou sortie pilotées par KNX.
+- Toutes ces fonctions activables et réglables dans ETS.
+- Aucun service cloud ni télémétrie.

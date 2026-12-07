@@ -60,6 +60,31 @@ Valeurs 32 bits : **poids faible en premier** (`swap: word`). Les lectures dans 
 
 Configurations prêtes : `homeassistant/n10_modbus.yaml` … `n60_modbus.yaml`, à inclure avec `modbus: !include n60_modbus.yaml`.
 
+## Fonctions de la carte
+
+Toutes les fonctions se règlent dans ETS (une page par fonction). Sans programmation ETS, les valeurs par défaut s'appliquent : Ethernet en DHCP, Modbus TCP, page web, OTA et OLED actifs, le reste désactivé.
+
+| Fonction | Réglages ETS | Objets KNX |
+|---|---|---|
+| **Ethernet** (W5500) | DHCP ou IP fixe (adresse, masque, passerelle, DNS), nom d'hôte | Ethernet connecté |
+| **Wi-Fi** | désactivé / secours si Ethernet absent / toujours actif. SSID et mot de passe sur la page web (pas dans le projet ETS) | Wi-Fi connecté |
+| **Modbus TCP** | activation, port | – |
+| **Page web, OTA** | activation, mot de passe (utilisateur `admin`) | – |
+| **Heure** | aucune / objet KNX date-heure / serveur NTP au choix | Date et heure (19.001) |
+| **Écran OLED** | activation, orientation, contraste, extinction | – |
+| **Carte SD** | activation, intervalle, contenu (totaux ou chaque circuit), nombre de fichiers gardés. CSV téléchargeables sur `/sd` | Carte SD en erreur |
+| **LoRa** (SX1278) | activation, fréquence, SF, bande passante, puissance, mot de synchro, intervalle, contenu | Émettre maintenant |
+| **Capteur I2C** | aucun / auto / SHT3x / SHT4x / AHT10-20, correction, seuils, cycle | Température, humidité |
+| **GPIO 15 et 16** | inutilisée / entrée binaire (inversion, rappel interne, anti-rebond, cycle) / sortie (inversion, état au démarrage) | État, commande |
+| **RS485** | – | – |
+
+Remarques :
+
+- **RS485** : le port est câblé sur le processeur de mesure ARM, pas sur l'ESP32. Il reste donc toujours actif en Modbus RTU esclave, quel que soit le firmware. Ses réglages se font avec le logiciel PC Kincony, ou par Modbus TCP (requêtes relayées à l'ARM).
+- **LoRa** : émission de trames texte lisibles (`NX1;<hôte>;…`), sans LoRaWAN. Le protocole de Kincony avec ses cartes ALR / KC868-A6v3 n'est pas documenté publiquement, il n'est donc pas repris.
+- **Carte SD** : les deux bus SPI de l'ESP32-S3 sont pris par le W5500 et le LoRa ; la carte est exploitée en **SDMMC 1 bit** sur ses broches SPI.
+- **Aucun cloud** : ce firmware est écrit de zéro et ne contient aucun service Kincony ni aucune télémétrie. Seul le NTP, s'il est choisi, sort du réseau local.
+
 ## KNX/IP (ETS)
 
 ### Application ETS
@@ -76,6 +101,13 @@ Configurations prêtes : `homeassistant/n10_modbus.yaml` … `n60_modbus.yaml`, 
 | 2 | RAZ énergie – tous les circuits | 1.015 |
 | 3 | Défaut communication mesure | 1.005 |
 | 4 | Puissance totale | 14.056 |
+| 70 / 71 | Ethernet / Wi-Fi connecté | 1.002 |
+| 72 | Date et heure (entrée) | 19.001 |
+| 73 | Carte SD absente ou en erreur | 1.005 |
+| 74 | LoRa – émettre maintenant | 1.017 |
+| 75 / 76 | Capteur I2C – température / humidité | 9.001 / 9.007 |
+| 77 / 78 | GPIO 15 – état / commande | 1.001 |
+| 79 / 80 | GPIO 16 – état / commande | 1.001 |
 | 10 + 10·(p−1) + 0…6 | Puce p : tension, fréquence, température, FP, énergie, puissance, RAZ | 14.027, 14.033, 9.001, 14.057, 13.010, 14.056, 1.015 |
 | 100 + 4·(n−1) + 0…3 | Circuit n : courant, puissance, énergie (Wh), RAZ | 14.019, 14.056, 13.010, 1.015 |
 
@@ -110,7 +142,9 @@ python3 scripts/package_release.py   # paquet de release au format OpenKNX
 - Vitesse de la liaison ARM : 115200 bauds (configs ESPHome officielles). Sinon essayer 38400 (`ARM_BAUD`).
 - Ordre des mots 32 bits (`WORD_ORDER_LOW_FIRST`).
 - Comportement de l'ARM sur les blocs absents (base de la détection automatique).
-- Import de l'application dans ETS 6.
+- Import de l'application dans ETS 6 (notamment les paramètres d'adresse IP).
+- Carte SD en SDMMC 1 bit sur un câblage prévu pour le SPI (résistances de rappel).
+- Modèle exact du module LoRa (SX1278 supposé, comme sur les autres cartes Kincony).
 
 Retours bienvenus dans les [Issues](../../issues).
 

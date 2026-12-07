@@ -51,6 +51,10 @@ def ptype_text(name, chars):
     PTYPES[name] = ("text", chars * 8, None)
 
 
+def ptype_ip(name):
+    PTYPES[name] = ("ip", 32, None)
+
+
 ptype_enum("YesNo", [(0, "Non"), (1, "Oui")])
 MODELS = [(0, "Détection automatique"), (1, "N10 – 10 circuits"), (2, "N20 – 20 circuits"),
           (3, "N30 – 30 circuits"), (6, "N60 – 60 circuits")]
@@ -64,6 +68,28 @@ ptype_num("Minutes8", 8, 0, 255)
 ptype_num("U16", 16, 0, 65535)
 ptype_num("Rate8", 8, 1, 100)
 ptype_text("Name16", NAME_LEN)
+ptype_text("Text16", 16)
+ptype_text("Text24", 24)
+ptype_text("Text32", 32)
+ptype_ip("IPv4")
+ptype_enum("OnOff", [(0, "Désactivé"), (1, "Activé")])
+ptype_enum("WifiMode", [(0, "Désactivé"), (1, "Secours si Ethernet absent"), (2, "Toujours actif (en plus d'Ethernet)")])
+ptype_enum("IpMode", [(0, "DHCP"), (1, "Adresse fixe")])
+ptype_enum("TimeSrc", [(0, "Aucune"), (1, "Objet KNX date/heure"), (2, "Serveur NTP")])
+ptype_enum("Rotation", [(0, "Normale"), (1, "Retournée (180°)")])
+ptype_enum("SdContent", [(0, "Totaux par puce"), (1, "Totaux + chaque circuit")])
+ptype_enum("LoraFreq", [(0, "433,175 MHz"), (1, "433,920 MHz"), (2, "434,665 MHz"),
+                        (3, "868,100 MHz"), (4, "868,300 MHz"), (5, "869,525 MHz")])
+ptype_enum("LoraSF", [(v, f"SF{v}") for v in range(7, 13)])
+ptype_enum("LoraBW", [(0, "62,5 kHz"), (1, "125 kHz"), (2, "250 kHz")])
+ptype_enum("LoraContent", [(0, "Totaux"), (1, "Totaux + puces"), (2, "Totaux + puces + circuits")])
+ptype_num("LoraPower", 8, 2, 20)
+ptype_num("U8", 8, 0, 255)
+ptype_num("S16", 16, -500, 500, signed=True)
+ptype_enum("I2cSensor", [(0, "Aucun"), (1, "Détection automatique"), (2, "SHT3x (0x44)"),
+                         (3, "SHT4x (0x44)"), (4, "AHT10/AHT20 (0x38)")])
+ptype_enum("GpioMode", [(0, "Inutilisée"), (1, "Entrée binaire"), (2, "Sortie (commutation)")])
+ptype_enum("GpioStart", [(0, "Désactivée"), (1, "Activée"), (2, "Dernier état")])
 
 # -------------------------------------------------------------- paramètres ----
 PARAMS = []          # dict(id, name, type, text, default, offset, size_bytes)
@@ -99,6 +125,64 @@ G["DefCycle"] = param("DefCycle", "U16", "Défaut – envoi cyclique (s, 0 = non
 G["TotPowThr"] = param("TotPowThr", "U16", "Puissance totale – envoi sur variation de (W, 0 = non)", 100)
 G["TotCycle"] = param("TotCycle", "U16", "Puissance totale – envoi cyclique (s, 0 = non)", 60)
 
+X = {}
+
+
+def xp(key, ptype, text, default):
+    X[key] = param(key, ptype, text, default)
+
+
+# Réseau
+xp("IpMode", "IpMode", "Adresse IP (Ethernet)", 0)
+xp("IpAddr", "IPv4", "Adresse IP", "192.168.1.60")
+xp("IpMask", "IPv4", "Masque de sous-réseau", "255.255.255.0")
+xp("IpGw", "IPv4", "Passerelle", "192.168.1.1")
+xp("IpDns", "IPv4", "Serveur DNS", "192.168.1.1")
+xp("Hostname", "Text24", "Nom d'hôte (mDNS)", "kincony-nx")
+xp("WifiMode", "WifiMode", "Wi-Fi (identifiants saisis sur la page web)", 0)
+# Services
+xp("MbEnable", "OnOff", "Serveur Modbus TCP", 1)
+xp("MbPort", "U16", "Port Modbus TCP", 502)
+xp("WebEnable", "OnOff", "Page web d'état et de réglage", 1)
+xp("WebPass", "Text16", "Mot de passe page web et OTA (utilisateur admin, vide = aucun)", "")
+xp("OtaEnable", "OnOff", "Mise à jour réseau (OTA)", 1)
+# Heure
+xp("TimeSrc", "TimeSrc", "Source de l'heure (horodatage carte SD)", 0)
+xp("NtpServer", "Text32", "Serveur NTP", "pool.ntp.org")
+# OLED
+xp("OledEnable", "OnOff", "Écran OLED", 1)
+xp("OledRot", "Rotation", "Orientation", 0)
+xp("OledContrast", "U8", "Contraste (0…255)", 128)
+xp("OledTimeout", "Minutes8", "Extinction après (min, 0 = jamais)", 0)
+# SD
+xp("SdEnable", "OnOff", "Enregistrement sur carte SD", 0)
+xp("SdInterval", "Minutes8", "Intervalle d'enregistrement (min)", 15)
+xp("SdContent", "SdContent", "Contenu", 1)
+xp("SdKeep", "U16", "Nombre maximal de fichiers journaliers conservés", 365)
+# LoRa
+xp("LoraEnable", "OnOff", "Émission LoRa", 0)
+xp("LoraFreq", "LoraFreq", "Fréquence (selon le module monté)", 0)
+xp("LoraSF", "LoraSF", "Facteur d'étalement", 9)
+xp("LoraBW", "LoraBW", "Bande passante", 1)
+xp("LoraPower", "LoraPower", "Puissance d'émission (dBm, max légal 10 dBm à 433 MHz en Europe)", 10)
+xp("LoraSync", "U8", "Mot de synchronisation (0x12 = privé)", 0x12)
+xp("LoraInterval", "U16", "Intervalle d'émission (s)", 60)
+xp("LoraContent", "LoraContent", "Contenu des trames", 0)
+# I2C
+xp("I2cSensor", "I2cSensor", "Capteur température/humidité sur le port I2C", 0)
+xp("I2cTempOff", "S16", "Correction température (0,1 °C)", 0)
+xp("I2cTempThr", "U16", "Température – envoi sur variation de (0,1 °C, 0 = non)", 5)
+xp("I2cHumThr", "U16", "Humidité – envoi sur variation de (%, 0 = non)", 2)
+xp("I2cCycle", "U16", "Envoi cyclique (s, 0 = non)", 300)
+# GPIO
+for g in (15, 16):
+    xp(f"G{g}Mode", "GpioMode", "Fonction", 0)
+    xp(f"G{g}Invert", "YesNo", "Inverser", 0)
+    xp(f"G{g}Pullup", "YesNo", "Résistance de rappel interne (pas de pull-up sur la carte)", 1)
+    xp(f"G{g}Debounce", "U16", "Anti-rebond (ms)", 50)
+    xp(f"G{g}Cycle", "U16", "Envoi cyclique de l'état (s, 0 = non)", 0)
+    xp(f"G{g}Start", "GpioStart", "État au démarrage", 0)
+
 CHIP = []
 for c in range(1, NB_CHIPS + 1):
     d = {}
@@ -129,6 +213,8 @@ PARAM_SIZE = _offset
 # ------------------------------------------------------ objets de communication
 # (numéro, nom, texte, fonction, taille, dpt, flags)  flags : C R W T U I
 DPT = {
+    "1.001": ("1 Bit", "DPST-1-1"), "1.017": ("1 Bit", "DPST-1-17"),
+    "9.007": ("2 Bytes", "DPST-9-7"), "19.001": ("8 Bytes", "DPST-19-1"),
     "1.002": ("1 Bit", "DPST-1-2"), "1.005": ("1 Bit", "DPST-1-5"), "1.015": ("1 Bit", "DPST-1-15"),
     "9.001": ("2 Bytes", "DPST-9-1"), "13.010": ("4 Bytes", "DPST-13-10"),
     "14.019": ("4 Bytes", "DPST-14-19"), "14.027": ("4 Bytes", "DPST-14-27"),
@@ -150,6 +236,19 @@ KO_HEARTBEAT = ko(1, "Heartbeat", "En service", "Sortie", "1.002", OUT)
 KO_RESET_ALL = ko(2, "ResetAll", "RAZ énergie – tous les circuits", "Entrée", "1.015", IN)
 KO_COMM_ERR = ko(3, "CommError", "Défaut communication mesure", "Sortie", "1.005", OUT)
 KO_TOTAL_POW = ko(4, "TotalPower", "Puissance totale", "Sortie", "14.056", OUT)
+
+XKO = {}
+XKO["EthLink"] = ko(70, "EthLink", "Ethernet connecté", "Sortie", "1.002", OUT)
+XKO["WifiLink"] = ko(71, "WifiLink", "Wi-Fi connecté", "Sortie", "1.002", OUT)
+XKO["DateTime"] = ko(72, "DateTime", "Date et heure", "Entrée", "19.001", IN)
+XKO["SdError"] = ko(73, "SdError", "Carte SD absente ou en erreur", "Sortie", "1.005", OUT)
+XKO["LoraSend"] = ko(74, "LoraSend", "LoRa – émettre maintenant", "Entrée", "1.017", IN)
+XKO["I2cTemp"] = ko(75, "I2cTemp", "Capteur I2C – température", "Sortie", "9.001", OUT)
+XKO["I2cHum"] = ko(76, "I2cHum", "Capteur I2C – humidité", "Sortie", "9.007", OUT)
+XKO["G15State"] = ko(77, "G15State", "GPIO 15 – état", "Sortie", "1.001", OUT)
+XKO["G15Cmd"] = ko(78, "G15Cmd", "GPIO 15 – commande", "Entrée", "1.001", IN)
+XKO["G16State"] = ko(79, "G16State", "GPIO 16 – état", "Sortie", "1.001", OUT)
+XKO["G16Cmd"] = ko(80, "G16Cmd", "GPIO 16 – commande", "Entrée", "1.001", IN)
 
 CHIP_KO_BASE, CHIP_KO_STEP = 10, 10
 CHIP_KO = ["Voltage", "Frequency", "Temperature", "PowerFactor", "Energy", "Power", "Reset"]
@@ -223,6 +322,8 @@ def xml_ptypes():
             t = "signedInt" if signed else "unsignedInt"
             out.append(f'                <TypeNumber SizeInBit="{bits}" Type="{t}" '
                        f'minInclusive="{lo}" maxInclusive="{hi}" />')
+        elif kind == "ip":
+            out.append('                <TypeIPAddress AddressType="HostAddress" Version="IPv4" />')
         else:
             out.append(f'                <TypeText SizeInBit="{bits}" />')
         out.append('              </ParameterType>')
@@ -297,6 +398,7 @@ def xml_dynamic():
     for n in (KO_HEARTBEAT, KO_RESET_ALL, KO_COMM_ERR, KO_TOTAL_POW):
         out.append(korr(n, I + "    "))
     out.append(f"{I}  </ParameterBlock>")
+    out += xml_extra_blocks(I + "  ")
     out.append(f"{I}</ChannelIndependentBlock>")
 
     pb = 1
@@ -352,6 +454,102 @@ def xml_dynamic():
         out.append(f"{I}</Channel>")
         out.append(f"{I}</when>")
         out.append(f"{I}</choose>")
+    return out
+
+
+# Description des pages supplémentaires :
+#   ("p", clé)  ("sep", texte)  ("ko", n°)  ("when", clé, "valeurs", [éléments])
+EXTRA_BLOCKS = [
+    ("Network", "Réseau", [
+        ("sep", "Ethernet (W5500). La communication KNX IP passe toujours par Ethernet."),
+        ("p", "IpMode"),
+        ("when", "IpMode", "1", [("p", "IpAddr"), ("p", "IpMask"), ("p", "IpGw"), ("p", "IpDns")]),
+        ("p", "Hostname"), ("ko", XKO["EthLink"]),
+        ("sep", "Wi-Fi : Modbus TCP, page web et OTA uniquement. SSID et mot de passe sur la page web."),
+        ("p", "WifiMode"),
+        ("when", "WifiMode", "1 2", [("ko", XKO["WifiLink"])]),
+    ]),
+    ("Services", "Modbus TCP, web, OTA", [
+        ("p", "MbEnable"), ("when", "MbEnable", "1", [("p", "MbPort")]),
+        ("p", "WebEnable"), ("p", "OtaEnable"),
+        ("p", "WebPass"),
+        ("sep", "Le firmware n'utilise aucun service cloud : aucune donnée n'est envoyée hors du réseau local."),
+    ]),
+    ("Time", "Heure", [
+        ("p", "TimeSrc"),
+        ("when", "TimeSrc", "1", [("ko", XKO["DateTime"])]),
+        ("when", "TimeSrc", "2", [("p", "NtpServer")]),
+    ]),
+    ("Oled", "Écran OLED", [
+        ("p", "OledEnable"),
+        ("when", "OledEnable", "1", [("p", "OledRot"), ("p", "OledContrast"), ("p", "OledTimeout")]),
+    ]),
+    ("Sd", "Carte SD", [
+        ("p", "SdEnable"),
+        ("when", "SdEnable", "1", [("p", "SdInterval"), ("p", "SdContent"), ("p", "SdKeep"),
+                                   ("ko", XKO["SdError"])]),
+    ]),
+    ("Lora", "LoRa", [
+        ("p", "LoraEnable"),
+        ("when", "LoraEnable", "1", [("p", "LoraFreq"), ("p", "LoraSF"), ("p", "LoraBW"), ("p", "LoraPower"),
+                                     ("p", "LoraSync"), ("p", "LoraInterval"), ("p", "LoraContent"),
+                                     ("ko", XKO["LoraSend"])]),
+    ]),
+    ("I2c", "Capteur I2C", [
+        ("p", "I2cSensor"),
+        ("when", "I2cSensor", "1 2 3 4", [("p", "I2cTempOff"), ("p", "I2cTempThr"), ("p", "I2cHumThr"),
+                                          ("p", "I2cCycle"), ("ko", XKO["I2cTemp"]), ("ko", XKO["I2cHum"])]),
+    ]),
+] + [
+    (f"Gpio{g}", f"GPIO {g}", [
+        ("p", f"G{g}Mode"),
+        ("when", f"G{g}Mode", "1", [("p", f"G{g}Invert"), ("p", f"G{g}Pullup"), ("p", f"G{g}Debounce"),
+                                    ("p", f"G{g}Cycle"), ("ko", XKO[f"G{g}State"])]),
+        ("when", f"G{g}Mode", "2", [("p", f"G{g}Invert"), ("p", f"G{g}Start"),
+                                    ("ko", XKO[f"G{g}Cmd"]), ("ko", XKO[f"G{g}State"])]),
+    ]) for g in (15, 16)
+] + [
+    ("Rs485", "RS485", [
+        ("sep", "Le port RS485 est câblé sur le processeur de mesure (ARM), pas sur l'ESP32 : "
+                "il reste actif en Modbus RTU esclave quel que soit ce firmware."),
+        ("sep", "Ses réglages (adresse, vitesse) se font avec le logiciel PC Kincony ou par Modbus TCP "
+                "(requêtes relayées vers l'ARM)."),
+    ]),
+]
+
+_ps_counter = [100]
+
+
+def xml_extra_blocks(ind):
+    out = []
+    pb = 900
+    seen_ko = set()
+
+    def items(lst, I):
+        for it in lst:
+            if it[0] == "p":
+                out.append(prr(X[it[1]], I))
+            elif it[0] == "sep":
+                _ps_counter[0] += 1
+                out.append(f'{I}<ParameterSeparator Id="{AID}_PS-{_ps_counter[0]}" Text={a(it[1])} />')
+            elif it[0] == "ko":
+                if True:  # un même objet peut figurer dans des branches exclusives
+                    seen_ko.add(it[1])
+                    out.append(korr(it[1], I))
+            else:
+                _, key, vals, sub_items = it
+                out.append(f'{I}<choose ParamRefId={a(pr_id(X[key]))}>')
+                out.append(f'{I}  <when test="{vals}">')
+                items(sub_items, I + "    ")
+                out.append(f'{I}  </when>')
+                out.append(f'{I}</choose>')
+
+    for name, text, lst in EXTRA_BLOCKS:
+        pb += 1
+        seen_ko.clear()
+        out.append(f'{ind}<ParameterBlock Id="{AID}_PB-{pb}" Name={a(name)} Text={a(text)}>')
+        items(lst, ind + "  ")
+        out.append(f'{ind}</ParameterBlock>')
     return out
 
 
@@ -449,6 +647,12 @@ def build_header():
          "// ---- paramètres généraux (offset, taille) ----"]
     for k, p in G.items():
         H.append(f"#define P_{k:<14} {p['offset']:5d}   // {p['size']} o – {p['text']}")
+    H += ["", "// ---- paramètres des fonctions matérielles ----"]
+    for k, p in X.items():
+        H.append(f"#define P_{k:<14} {p['offset']:5d}   // {p['size']} o – {p['text']}")
+    H += ["", "// ---- objets des fonctions matérielles ----"]
+    for k, n in XKO.items():
+        H.append(f"#define KO_{k.upper():<13} {n}")
     H += ["", "// ---- paramètres de puce : P_CHIP(c, champ), c = 0..5 ----",
           f"#define P_CHIP_BASE        {CHIP[0]['Active']['offset']}",
           f"#define P_CHIP_STEP        {CHIP[1]['Active']['offset'] - CHIP[0]['Active']['offset']}"]

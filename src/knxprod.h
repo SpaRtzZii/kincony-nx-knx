@@ -7,7 +7,7 @@
 #define NX_APP_NUMBER16    0xEE60
 #define NX_APP_VERSION     0x01
 #define NX_ORDER_NUMBER    "KINCONY-NX"
-#define NX_PARAM_SIZE      1669
+#define NX_PARAM_SIZE      1808
 #define NX_MAX_CHIPS        6
 #define NX_CH_PER_CHIP     10
 #define NX_NB_CH           60
@@ -28,8 +28,70 @@
 #define P_TotPowThr         15   // 2 o – Puissance totale – envoi sur variation de (W, 0 = non)
 #define P_TotCycle          17   // 2 o – Puissance totale – envoi cyclique (s, 0 = non)
 
+// ---- paramètres des fonctions matérielles ----
+#define P_IpMode            19   // 1 o – Adresse IP (Ethernet)
+#define P_IpAddr            20   // 4 o – Adresse IP
+#define P_IpMask            24   // 4 o – Masque de sous-réseau
+#define P_IpGw              28   // 4 o – Passerelle
+#define P_IpDns             32   // 4 o – Serveur DNS
+#define P_Hostname          36   // 24 o – Nom d'hôte (mDNS)
+#define P_WifiMode          60   // 1 o – Wi-Fi (identifiants saisis sur la page web)
+#define P_MbEnable          61   // 1 o – Serveur Modbus TCP
+#define P_MbPort            62   // 2 o – Port Modbus TCP
+#define P_WebEnable         64   // 1 o – Page web d'état et de réglage
+#define P_WebPass           65   // 16 o – Mot de passe page web et OTA (utilisateur admin, vide = aucun)
+#define P_OtaEnable         81   // 1 o – Mise à jour réseau (OTA)
+#define P_TimeSrc           82   // 1 o – Source de l'heure (horodatage carte SD)
+#define P_NtpServer         83   // 32 o – Serveur NTP
+#define P_OledEnable       115   // 1 o – Écran OLED
+#define P_OledRot          116   // 1 o – Orientation
+#define P_OledContrast     117   // 1 o – Contraste (0…255)
+#define P_OledTimeout      118   // 1 o – Extinction après (min, 0 = jamais)
+#define P_SdEnable         119   // 1 o – Enregistrement sur carte SD
+#define P_SdInterval       120   // 1 o – Intervalle d'enregistrement (min)
+#define P_SdContent        121   // 1 o – Contenu
+#define P_SdKeep           122   // 2 o – Nombre maximal de fichiers journaliers conservés
+#define P_LoraEnable       124   // 1 o – Émission LoRa
+#define P_LoraFreq         125   // 1 o – Fréquence (selon le module monté)
+#define P_LoraSF           126   // 1 o – Facteur d'étalement
+#define P_LoraBW           127   // 1 o – Bande passante
+#define P_LoraPower        128   // 1 o – Puissance d'émission (dBm, max légal 10 dBm à 433 MHz en Europe)
+#define P_LoraSync         129   // 1 o – Mot de synchronisation (0x12 = privé)
+#define P_LoraInterval     130   // 2 o – Intervalle d'émission (s)
+#define P_LoraContent      132   // 1 o – Contenu des trames
+#define P_I2cSensor        133   // 1 o – Capteur température/humidité sur le port I2C
+#define P_I2cTempOff       134   // 2 o – Correction température (0,1 °C)
+#define P_I2cTempThr       136   // 2 o – Température – envoi sur variation de (0,1 °C, 0 = non)
+#define P_I2cHumThr        138   // 2 o – Humidité – envoi sur variation de (%, 0 = non)
+#define P_I2cCycle         140   // 2 o – Envoi cyclique (s, 0 = non)
+#define P_G15Mode          142   // 1 o – Fonction
+#define P_G15Invert        143   // 1 o – Inverser
+#define P_G15Pullup        144   // 1 o – Résistance de rappel interne (pas de pull-up sur la carte)
+#define P_G15Debounce      145   // 2 o – Anti-rebond (ms)
+#define P_G15Cycle         147   // 2 o – Envoi cyclique de l'état (s, 0 = non)
+#define P_G15Start         149   // 1 o – État au démarrage
+#define P_G16Mode          150   // 1 o – Fonction
+#define P_G16Invert        151   // 1 o – Inverser
+#define P_G16Pullup        152   // 1 o – Résistance de rappel interne (pas de pull-up sur la carte)
+#define P_G16Debounce      153   // 2 o – Anti-rebond (ms)
+#define P_G16Cycle         155   // 2 o – Envoi cyclique de l'état (s, 0 = non)
+#define P_G16Start         157   // 1 o – État au démarrage
+
+// ---- objets des fonctions matérielles ----
+#define KO_ETHLINK       70
+#define KO_WIFILINK      71
+#define KO_DATETIME      72
+#define KO_SDERROR       73
+#define KO_LORASEND      74
+#define KO_I2CTEMP       75
+#define KO_I2CHUM        76
+#define KO_G15STATE      77
+#define KO_G15CMD        78
+#define KO_G16STATE      79
+#define KO_G16CMD        80
+
 // ---- paramètres de puce : P_CHIP(c, champ), c = 0..5 ----
-#define P_CHIP_BASE        19
+#define P_CHIP_BASE        158
 #define P_CHIP_STEP        15
 #define PC_Active            0   // 1 o
 #define PC_VoltThr           1   // 2 o
@@ -42,7 +104,7 @@
 #define P_CHIP(c, f)  (P_CHIP_BASE + (c) * P_CHIP_STEP + PC_##f)
 
 // ---- paramètres de circuit : P_CH(n, champ), n = 0..59 ----
-#define P_CH_BASE          109
+#define P_CH_BASE          248
 #define P_CH_STEP          26
 #define PCH_Active           0   // 1 o
 #define PCH_Name             1   // 16 o
