@@ -145,7 +145,7 @@ xp("MbEnable", "OnOff", "Serveur Modbus TCP", 1)
 xp("MbPort", "U16", "Port Modbus TCP", 502)
 xp("WebEnable", "OnOff", "Page web d'état et de réglage", 1)
 xp("WebPass", "Text16", "Mot de passe page web et OTA (utilisateur admin, vide = aucun)", "")
-xp("OtaEnable", "OnOff", "Mise à jour réseau (OTA)", 1)
+xp("OtaEnable", "OnOff", "Mise à jour réseau (page web /update et ArduinoOTA)", 1)
 # Heure
 xp("TimeSrc", "TimeSrc", "Source de l'heure (horodatage carte SD)", 0)
 xp("NtpServer", "Text32", "Serveur NTP", "pool.ntp.org")

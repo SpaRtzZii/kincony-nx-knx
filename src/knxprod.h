@@ -40,7 +40,7 @@
 #define P_MbPort            62   // 2 o – Port Modbus TCP
 #define P_WebEnable         64   // 1 o – Page web d'état et de réglage
 #define P_WebPass           65   // 16 o – Mot de passe page web et OTA (utilisateur admin, vide = aucun)
-#define P_OtaEnable         81   // 1 o – Mise à jour réseau (OTA)
+#define P_OtaEnable         81   // 1 o – Mise à jour réseau (page web /update et ArduinoOTA)
 #define P_TimeSrc           82   // 1 o – Source de l'heure (horodatage carte SD)
 #define P_NtpServer         83   // 32 o – Serveur NTP
 #define P_OledEnable       115   // 1 o – Écran OLED

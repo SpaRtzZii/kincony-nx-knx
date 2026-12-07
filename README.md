@@ -37,7 +37,9 @@ Téléchargez le paquet `KinconyNx-KNX-Release-x.y.z.zip` dans les [Releases](..
 esptool --chip esp32s3 read_flash 0 0x1000000 sauvegarde_kcs.bin
 ```
 
-Notez aussi les coefficients de correction de la page web KCS. Le firmware ne touche ni au processeur ARM ni aux eFuses ; retour à l'origine : `esptool --chip esp32s3 write_flash 0 sauvegarde_kcs.bin`.
+Notez aussi les coefficients de correction de la page web KCS.
+
+**Mises à jour suivantes, sans câble :** page `http://kincony-nx.local/update`, choisir `firmware-KinconyNx.bin` (pas le `.factory.bin`). La configuration ETS est conservée. Le firmware ne touche ni au processeur ARM ni aux eFuses ; retour à l'origine : `esptool --chip esp32s3 write_flash 0 sauvegarde_kcs.bin`.
 
 ## Modbus TCP (Home Assistant)
 
@@ -69,7 +71,7 @@ Toutes les fonctions se règlent dans ETS (une page par fonction). Sans programm
 | **Ethernet** (W5500) | DHCP ou IP fixe (adresse, masque, passerelle, DNS), nom d'hôte | Ethernet connecté |
 | **Wi-Fi** | désactivé / secours si Ethernet absent / toujours actif. SSID et mot de passe sur la page web (pas dans le projet ETS) | Wi-Fi connecté |
 | **Modbus TCP** | activation, port | – |
-| **Page web, OTA** | activation, mot de passe (utilisateur `admin`) | – |
+| **Page web, mise à jour réseau** | activation, mot de passe (utilisateur `admin`). Mise à jour depuis le navigateur sur `/update` ou par ArduinoOTA | – |
 | **Heure** | aucune / objet KNX date-heure / serveur NTP au choix | Date et heure (19.001) |
 | **Écran OLED** | activation, orientation, contraste, extinction | – |
 | **Carte SD** | activation, intervalle, contenu (totaux ou chaque circuit), nombre de fichiers gardés. CSV téléchargeables sur `/sd` | Carte SD en erreur |

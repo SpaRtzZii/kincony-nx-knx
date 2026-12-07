@@ -254,7 +254,7 @@
               <Parameter Id="M-00FA_A-EE60-01-0000_P-24" Name="WebPass" ParameterType="M-00FA_A-EE60-01-0000_PT-Text16" Text="Mot de passe page web et OTA (utilisateur admin, vide = aucun)" Value="">
                 <Memory CodeSegment="M-00FA_A-EE60-01-0000_RS-04-00000" Offset="65" BitOffset="0" />
               </Parameter>
-              <Parameter Id="M-00FA_A-EE60-01-0000_P-25" Name="OtaEnable" ParameterType="M-00FA_A-EE60-01-0000_PT-OnOff" Text="Mise à jour réseau (OTA)" Value="1">
+              <Parameter Id="M-00FA_A-EE60-01-0000_P-25" Name="OtaEnable" ParameterType="M-00FA_A-EE60-01-0000_PT-OnOff" Text="Mise à jour réseau (page web /update et ArduinoOTA)" Value="1">
                 <Memory CodeSegment="M-00FA_A-EE60-01-0000_RS-04-00000" Offset="81" BitOffset="0" />
               </Parameter>
               <Parameter Id="M-00FA_A-EE60-01-0000_P-26" Name="TimeSrc" ParameterType="M-00FA_A-EE60-01-0000_PT-TimeSrc" Text="Source de l'heure (horodatage carte SD)" Value="0">

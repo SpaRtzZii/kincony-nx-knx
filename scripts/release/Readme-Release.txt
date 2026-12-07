@@ -11,7 +11,8 @@ l'OpenKNX Toolbox (et ses variantes) ou utilisé à la main.
 2. Flasher le firmware (identique pour les 4 modèles)
    Firmware/Kincony-Nx/USB-Upload-Firmware.ps1  (clic droit > Exécuter avec PowerShell)
    ou : esptool --chip esp32s3 write_flash 0x0 firmware-KinconyNx.factory.bin
-   Mises à jour suivantes : OTA-Upload-Firmware.ps1 (réseau)
+   Mises à jour suivantes, sans câble : navigateur sur http://kincony-nx.local/update,
+   fichier firmware-KinconyNx.bin (pas le .factory.bin) ; ou OTA-Upload-Firmware.ps1
 
 3. Construire l'application ETS
    ETS-Applikation/Build-knxprod.ps1 (ETS + OpenKNXproducer requis), puis importer le .knxprod.

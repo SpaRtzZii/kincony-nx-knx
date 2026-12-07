@@ -8,6 +8,7 @@
 #include <ArduinoOTA.h>
 #include <WebServer.h>
 #include <Preferences.h>
+#include <Update.h>
 #include "config.h"
 #include "settings.h"
 #include "nx_bus.h"
@@ -152,6 +153,8 @@ namespace net
             h += knxapp::configured() ? " (configuré)" : " (<b>non configuré</b> – réglages par défaut)";
             h += knxapp::progMode() ? " · <b>PROGRAMMATION</b>" : "";
             h += " · <a href='/prog'>basculer le mode programmation</a>";
+            if (cfg.otaEnable)
+                h += " · <a href='/update'>mettre à jour le firmware</a>";
             h += "<br>SD : " + (cfg.sdEnable ? (sdlog::isMounted() ? String("<a href='/sd'>fichiers</a>") : String("<b>erreur</b>")) : String("désactivée"));
             h += " · LoRa : " + (cfg.loraEnable ? (lora_tx::ready() ? String(lora_tx::framesSent()) + " trame(s)" : String("<b>module absent</b>")) : String("désactivé"));
             h += " · I2C : " + String(env_sensor::name());
@@ -250,6 +253,97 @@ namespace net
                      "<meta charset='utf-8'><h3>Carte SD – journaux</h3>" + sdlog::listHtml() + "<a href='/'>retour</a>");
         }
 
+        // ---- Mise à jour du firmware depuis le navigateur (/update) ----
+        const char UPDATE_PAGE[] PROGMEM = R"HTML(<!DOCTYPE html><html lang='fr'><head><meta charset='utf-8'>
+<meta name='viewport' content='width=device-width,initial-scale=1'><title>Mise à jour – Kincony Nx</title>
+<style>body{font-family:sans-serif;margin:1em;max-width:40em}progress{width:100%;height:1.5em}</style></head><body>
+<h2>Mise à jour du firmware</h2>
+<p>Version actuelle : <b>%VER%</b>. Choisir le fichier <code>firmware-KinconyNx.bin</code> du paquet de release
+(dossier Firmware/Kincony-Nx). <b>Pas le fichier .factory.bin</b>, réservé au flash USB.</p>
+<p>La configuration ETS et les réglages sont conservés.</p>
+<input type='file' id='f' accept='.bin'> <button onclick='go()'>Envoyer</button>
+<p><progress id='p' max='100' value='0'></progress></p><p id='m'></p>
+<p><a href='/'>retour</a></p>
+<script>
+function go(){var f=document.getElementById('f').files[0],m=document.getElementById('m');
+if(!f){m.textContent='Choisir un fichier.';return}
+if(/factory/i.test(f.name)){m.textContent='Fichier .factory.bin refusé : utiliser firmware-KinconyNx.bin.';return}
+var x=new XMLHttpRequest(),d=new FormData();d.append('firmware',f,f.name);
+x.upload.onprogress=function(e){if(e.lengthComputable)document.getElementById('p').value=e.loaded*100/e.total};
+x.onload=function(){m.textContent=x.status==200?'Mise à jour réussie, redémarrage… La page se recharge dans 20 s.':'Échec : '+x.responseText;
+if(x.status==200)setTimeout(function(){location.href='/'},20000)};
+x.onerror=function(){m.textContent='Erreur réseau pendant l\'envoi.'};
+m.textContent='Envoi en cours…';x.open('POST','/update');x.send(d)}
+</script></body></html>)HTML";
+
+        String updateError;
+
+        void handleUpdatePage()
+        {
+            if (!auth()) return;
+            String p = FPSTR(UPDATE_PAGE);
+            p.replace("%VER%", FW_VERSION_STR);
+            web.send(200, "text/html; charset=utf-8", p);
+        }
+
+        void handleUpdateUpload()
+        {
+            // l'authentification est vérifiée au début de l'envoi
+            static bool allowed = false;
+            HTTPUpload& up = web.upload();
+            if (up.status == UPLOAD_FILE_START)
+            {
+                allowed = !cfg.webPass[0] || web.authenticate("admin", cfg.webPass);
+                updateError = "";
+                if (!allowed)
+                {
+                    updateError = "authentification requise";
+                    return;
+                }
+                Serial.printf("[OTA web] réception de %s\n", up.filename.c_str());
+                if (!Update.begin(UPDATE_SIZE_UNKNOWN, U_FLASH))
+                    updateError = Update.errorString();
+            }
+            else if (!allowed || updateError.length())
+            {
+                if (up.status == UPLOAD_FILE_END || up.status == UPLOAD_FILE_ABORTED)
+                    Update.abort();
+                return;
+            }
+            else if (up.status == UPLOAD_FILE_WRITE)
+            {
+                // un .bin d'application commence par l'octet magique 0xE9 ; Update le vérifie aussi
+                if (Update.write(up.buf, up.currentSize) != up.currentSize)
+                    updateError = Update.errorString();
+            }
+            else if (up.status == UPLOAD_FILE_END)
+            {
+                if (!Update.end(true))
+                    updateError = Update.errorString();
+                else
+                    Serial.printf("[OTA web] %u octets reçus, image valide\n", up.totalSize);
+            }
+            else if (up.status == UPLOAD_FILE_ABORTED)
+            {
+                Update.abort();
+                updateError = "envoi interrompu";
+            }
+        }
+
+        void handleUpdateDone()
+        {
+            if (!auth()) return;
+            if (updateError.length() || Update.hasError() || !Update.isFinished())
+            {
+                web.send(500, "text/plain; charset=utf-8",
+                         updateError.length() ? updateError : String("image incomplète ou invalide"));
+                return;
+            }
+            web.send(200, "text/plain; charset=utf-8", "OK");
+            delay(500);
+            ESP.restart();
+        }
+
         void restartPage()
         {
             web.send(200, "text/html; charset=utf-8", "<meta http-equiv='refresh' content='10;url=/'>Enregistré, redémarrage…");
@@ -280,6 +374,11 @@ namespace net
                 web.on("/", handleRoot);
                 web.on("/json", handleJson);
                 web.on("/sd", handleSd);
+                if (cfg.otaEnable)
+                {
+                    web.on("/update", HTTP_GET, handleUpdatePage);
+                    web.on("/update", HTTP_POST, handleUpdateDone, handleUpdateUpload);
+                }
                 web.on("/prog", []() {
                     if (!auth()) return;
                     knxapp::toggleProgMode();
