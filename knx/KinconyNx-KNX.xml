@@ -74,7 +74,13 @@
                 <TypeText SizeInBit="256" />
               </ParameterType>
               <ParameterType Id="M-00FA_A-EE60-01-0000_PT-IPv4" Name="IPv4">
-                <TypeIPAddress AddressType="HostAddress" Version="IPv4" />
+                <TypeIPAddress AddressType="HostAddress" />
+              </ParameterType>
+              <ParameterType Id="M-00FA_A-EE60-01-0000_PT-IPMask" Name="IPMask">
+                <TypeIPAddress AddressType="SubnetMask" />
+              </ParameterType>
+              <ParameterType Id="M-00FA_A-EE60-01-0000_PT-IPGateway" Name="IPGateway">
+                <TypeIPAddress AddressType="GatewayAddress" />
               </ParameterType>
               <ParameterType Id="M-00FA_A-EE60-01-0000_PT-OnOff" Name="OnOff">
                 <TypeRestriction Base="Value" SizeInBit="8">
@@ -227,10 +233,10 @@
               <Parameter Id="M-00FA_A-EE60-01-0000_P-15" Name="IpAddr" ParameterType="M-00FA_A-EE60-01-0000_PT-IPv4" Text="Adresse IP" Value="192.168.1.60">
                 <Memory CodeSegment="M-00FA_A-EE60-01-0000_RS-04-00000" Offset="20" BitOffset="0" />
               </Parameter>
-              <Parameter Id="M-00FA_A-EE60-01-0000_P-16" Name="IpMask" ParameterType="M-00FA_A-EE60-01-0000_PT-IPv4" Text="Masque de sous-réseau" Value="255.255.255.0">
+              <Parameter Id="M-00FA_A-EE60-01-0000_P-16" Name="IpMask" ParameterType="M-00FA_A-EE60-01-0000_PT-IPMask" Text="Masque de sous-réseau" Value="255.255.255.0">
                 <Memory CodeSegment="M-00FA_A-EE60-01-0000_RS-04-00000" Offset="24" BitOffset="0" />
               </Parameter>
-              <Parameter Id="M-00FA_A-EE60-01-0000_P-17" Name="IpGw" ParameterType="M-00FA_A-EE60-01-0000_PT-IPv4" Text="Passerelle" Value="192.168.1.1">
+              <Parameter Id="M-00FA_A-EE60-01-0000_P-17" Name="IpGw" ParameterType="M-00FA_A-EE60-01-0000_PT-IPGateway" Text="Passerelle" Value="192.168.1.1">
                 <Memory CodeSegment="M-00FA_A-EE60-01-0000_RS-04-00000" Offset="28" BitOffset="0" />
               </Parameter>
               <Parameter Id="M-00FA_A-EE60-01-0000_P-18" Name="IpDns" ParameterType="M-00FA_A-EE60-01-0000_PT-IPv4" Text="Serveur DNS" Value="192.168.1.1">
@@ -3028,40 +3034,44 @@
               <ParameterBlock Id="M-00FA_A-EE60-01-0000_PB-908" Name="Gpio15" Text="GPIO 15">
                 <ParameterRefRef RefId="M-00FA_A-EE60-01-0000_P-49_R-49" />
                 <choose ParamRefId="M-00FA_A-EE60-01-0000_P-49_R-49">
-                  <when test="1">
+                  <when test="1 2">
                     <ParameterRefRef RefId="M-00FA_A-EE60-01-0000_P-50_R-50" />
-                    <ParameterRefRef RefId="M-00FA_A-EE60-01-0000_P-51_R-51" />
-                    <ParameterRefRef RefId="M-00FA_A-EE60-01-0000_P-52_R-52" />
-                    <ParameterRefRef RefId="M-00FA_A-EE60-01-0000_P-53_R-53" />
                     <ComObjectRefRef RefId="M-00FA_A-EE60-01-0000_O-77_R-77" />
                   </when>
                 </choose>
                 <choose ParamRefId="M-00FA_A-EE60-01-0000_P-49_R-49">
+                  <when test="1">
+                    <ParameterRefRef RefId="M-00FA_A-EE60-01-0000_P-51_R-51" />
+                    <ParameterRefRef RefId="M-00FA_A-EE60-01-0000_P-52_R-52" />
+                    <ParameterRefRef RefId="M-00FA_A-EE60-01-0000_P-53_R-53" />
+                  </when>
+                </choose>
+                <choose ParamRefId="M-00FA_A-EE60-01-0000_P-49_R-49">
                   <when test="2">
-                    <ParameterRefRef RefId="M-00FA_A-EE60-01-0000_P-50_R-50" />
                     <ParameterRefRef RefId="M-00FA_A-EE60-01-0000_P-54_R-54" />
                     <ComObjectRefRef RefId="M-00FA_A-EE60-01-0000_O-78_R-78" />
-                    <ComObjectRefRef RefId="M-00FA_A-EE60-01-0000_O-77_R-77" />
                   </when>
                 </choose>
               </ParameterBlock>
               <ParameterBlock Id="M-00FA_A-EE60-01-0000_PB-909" Name="Gpio16" Text="GPIO 16">
                 <ParameterRefRef RefId="M-00FA_A-EE60-01-0000_P-55_R-55" />
                 <choose ParamRefId="M-00FA_A-EE60-01-0000_P-55_R-55">
-                  <when test="1">
+                  <when test="1 2">
                     <ParameterRefRef RefId="M-00FA_A-EE60-01-0000_P-56_R-56" />
-                    <ParameterRefRef RefId="M-00FA_A-EE60-01-0000_P-57_R-57" />
-                    <ParameterRefRef RefId="M-00FA_A-EE60-01-0000_P-58_R-58" />
-                    <ParameterRefRef RefId="M-00FA_A-EE60-01-0000_P-59_R-59" />
                     <ComObjectRefRef RefId="M-00FA_A-EE60-01-0000_O-79_R-79" />
                   </when>
                 </choose>
                 <choose ParamRefId="M-00FA_A-EE60-01-0000_P-55_R-55">
+                  <when test="1">
+                    <ParameterRefRef RefId="M-00FA_A-EE60-01-0000_P-57_R-57" />
+                    <ParameterRefRef RefId="M-00FA_A-EE60-01-0000_P-58_R-58" />
+                    <ParameterRefRef RefId="M-00FA_A-EE60-01-0000_P-59_R-59" />
+                  </when>
+                </choose>
+                <choose ParamRefId="M-00FA_A-EE60-01-0000_P-55_R-55">
                   <when test="2">
-                    <ParameterRefRef RefId="M-00FA_A-EE60-01-0000_P-56_R-56" />
                     <ParameterRefRef RefId="M-00FA_A-EE60-01-0000_P-60_R-60" />
                     <ComObjectRefRef RefId="M-00FA_A-EE60-01-0000_O-80_R-80" />
-                    <ComObjectRefRef RefId="M-00FA_A-EE60-01-0000_O-79_R-79" />
                   </when>
                 </choose>
               </ParameterBlock>
@@ -3070,9 +3080,9 @@
                 <ParameterSeparator Id="M-00FA_A-EE60-01-0000_PS-105" Text="Ses réglages (adresse, vitesse) se font avec le logiciel PC Kincony ou par Modbus TCP (requêtes relayées vers l'ARM)." />
               </ParameterBlock>
             </ChannelIndependentBlock>
-            <choose ParamRefId="M-00FA_A-EE60-01-0000_P-1_R-1">
-            <when test="0 1 2 3 6">
             <Channel Id="M-00FA_A-EE60-01-0000_CH-1" Name="Chip1" Number="1" Text="Puce 1 – circuits 1 à 10 (registres 100…167)">
+              <choose ParamRefId="M-00FA_A-EE60-01-0000_P-1_R-1">
+              <when test="0 1 2 3 6">
               <ParameterBlock Id="M-00FA_A-EE60-01-0000_PB-2" Name="Chip1" Text="Puce 1">
                 <ParameterRefRef RefId="M-00FA_A-EE60-01-0000_P-61_R-61" />
                 <choose ParamRefId="M-00FA_A-EE60-01-0000_P-61_R-61">
@@ -3308,12 +3318,12 @@
                   </ParameterBlock>
                 </when>
               </choose>
+              </when>
+              </choose>
             </Channel>
-            </when>
-            </choose>
-            <choose ParamRefId="M-00FA_A-EE60-01-0000_P-1_R-1">
-            <when test="0 2 3 6">
             <Channel Id="M-00FA_A-EE60-01-0000_CH-2" Name="Chip2" Number="2" Text="Puce 2 – circuits 11 à 20 (registres 200…267)">
+              <choose ParamRefId="M-00FA_A-EE60-01-0000_P-1_R-1">
+              <when test="0 2 3 6">
               <ParameterBlock Id="M-00FA_A-EE60-01-0000_PB-13" Name="Chip2" Text="Puce 2">
                 <ParameterRefRef RefId="M-00FA_A-EE60-01-0000_P-69_R-69" />
                 <choose ParamRefId="M-00FA_A-EE60-01-0000_P-69_R-69">
@@ -3549,12 +3559,12 @@
                   </ParameterBlock>
                 </when>
               </choose>
+              </when>
+              </choose>
             </Channel>
-            </when>
-            </choose>
-            <choose ParamRefId="M-00FA_A-EE60-01-0000_P-1_R-1">
-            <when test="0 3 6">
             <Channel Id="M-00FA_A-EE60-01-0000_CH-3" Name="Chip3" Number="3" Text="Puce 3 – circuits 21 à 30 (registres 300…367)">
+              <choose ParamRefId="M-00FA_A-EE60-01-0000_P-1_R-1">
+              <when test="0 3 6">
               <ParameterBlock Id="M-00FA_A-EE60-01-0000_PB-24" Name="Chip3" Text="Puce 3">
                 <ParameterRefRef RefId="M-00FA_A-EE60-01-0000_P-77_R-77" />
                 <choose ParamRefId="M-00FA_A-EE60-01-0000_P-77_R-77">
@@ -3790,12 +3800,12 @@
                   </ParameterBlock>
                 </when>
               </choose>
+              </when>
+              </choose>
             </Channel>
-            </when>
-            </choose>
-            <choose ParamRefId="M-00FA_A-EE60-01-0000_P-1_R-1">
-            <when test="0 6">
             <Channel Id="M-00FA_A-EE60-01-0000_CH-4" Name="Chip4" Number="4" Text="Puce 4 – circuits 31 à 40 (registres 400…467)">
+              <choose ParamRefId="M-00FA_A-EE60-01-0000_P-1_R-1">
+              <when test="0 6">
               <ParameterBlock Id="M-00FA_A-EE60-01-0000_PB-35" Name="Chip4" Text="Puce 4">
                 <ParameterRefRef RefId="M-00FA_A-EE60-01-0000_P-85_R-85" />
                 <choose ParamRefId="M-00FA_A-EE60-01-0000_P-85_R-85">
@@ -4031,12 +4041,12 @@
                   </ParameterBlock>
                 </when>
               </choose>
+              </when>
+              </choose>
             </Channel>
-            </when>
-            </choose>
-            <choose ParamRefId="M-00FA_A-EE60-01-0000_P-1_R-1">
-            <when test="0 6">
             <Channel Id="M-00FA_A-EE60-01-0000_CH-5" Name="Chip5" Number="5" Text="Puce 5 – circuits 41 à 50 (registres 500…567)">
+              <choose ParamRefId="M-00FA_A-EE60-01-0000_P-1_R-1">
+              <when test="0 6">
               <ParameterBlock Id="M-00FA_A-EE60-01-0000_PB-46" Name="Chip5" Text="Puce 5">
                 <ParameterRefRef RefId="M-00FA_A-EE60-01-0000_P-93_R-93" />
                 <choose ParamRefId="M-00FA_A-EE60-01-0000_P-93_R-93">
@@ -4272,12 +4282,12 @@
                   </ParameterBlock>
                 </when>
               </choose>
+              </when>
+              </choose>
             </Channel>
-            </when>
-            </choose>
-            <choose ParamRefId="M-00FA_A-EE60-01-0000_P-1_R-1">
-            <when test="0 6">
             <Channel Id="M-00FA_A-EE60-01-0000_CH-6" Name="Chip6" Number="6" Text="Puce 6 – circuits 51 à 60 (registres 600…667)">
+              <choose ParamRefId="M-00FA_A-EE60-01-0000_P-1_R-1">
+              <when test="0 6">
               <ParameterBlock Id="M-00FA_A-EE60-01-0000_PB-57" Name="Chip6" Text="Puce 6">
                 <ParameterRefRef RefId="M-00FA_A-EE60-01-0000_P-101_R-101" />
                 <choose ParamRefId="M-00FA_A-EE60-01-0000_P-101_R-101">
@@ -4513,9 +4523,9 @@
                   </ParameterBlock>
                 </when>
               </choose>
+              </when>
+              </choose>
             </Channel>
-            </when>
-            </choose>
           </Dynamic>
         </ApplicationProgram>
       </ApplicationPrograms>

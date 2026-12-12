@@ -51,8 +51,8 @@ def ptype_text(name, chars):
     PTYPES[name] = ("text", chars * 8, None)
 
 
-def ptype_ip(name):
-    PTYPES[name] = ("ip", 32, None)
+def ptype_ip(name, kind="HostAddress"):
+    PTYPES[name] = ("ip", 32, kind)
 
 
 ptype_enum("YesNo", [(0, "Non"), (1, "Oui")])
@@ -72,6 +72,8 @@ ptype_text("Text16", 16)
 ptype_text("Text24", 24)
 ptype_text("Text32", 32)
 ptype_ip("IPv4")
+ptype_ip("IPMask", "SubnetMask")
+ptype_ip("IPGateway", "GatewayAddress")
 ptype_enum("OnOff", [(0, "Désactivé"), (1, "Activé")])
 ptype_enum("WifiMode", [(0, "Désactivé"), (1, "Secours si Ethernet absent"), (2, "Toujours actif (en plus d'Ethernet)")])
 ptype_enum("IpMode", [(0, "DHCP"), (1, "Adresse fixe")])
@@ -135,8 +137,8 @@ def xp(key, ptype, text, default):
 # Réseau
 xp("IpMode", "IpMode", "Adresse IP (Ethernet)", 0)
 xp("IpAddr", "IPv4", "Adresse IP", "192.168.1.60")
-xp("IpMask", "IPv4", "Masque de sous-réseau", "255.255.255.0")
-xp("IpGw", "IPv4", "Passerelle", "192.168.1.1")
+xp("IpMask", "IPMask", "Masque de sous-réseau", "255.255.255.0")
+xp("IpGw", "IPGateway", "Passerelle", "192.168.1.1")
 xp("IpDns", "IPv4", "Serveur DNS", "192.168.1.1")
 xp("Hostname", "Text24", "Nom d'hôte (mDNS)", "kincony-nx")
 xp("WifiMode", "WifiMode", "Wi-Fi (identifiants saisis sur la page web)", 0)
@@ -323,7 +325,7 @@ def xml_ptypes():
             out.append(f'                <TypeNumber SizeInBit="{bits}" Type="{t}" '
                        f'minInclusive="{lo}" maxInclusive="{hi}" />')
         elif kind == "ip":
-            out.append('                <TypeIPAddress AddressType="HostAddress" Version="IPv4" />')
+            out.append(f'                <TypeIPAddress AddressType="{extra}" />')
         else:
             out.append(f'                <TypeText SizeInBit="{bits}" />')
         out.append('              </ParameterType>')
@@ -408,10 +410,11 @@ def xml_dynamic():
         first = (c - 1) * CH_PER_CHIP + 1
         last = c * CH_PER_CHIP
         visible = " ".join(str(v) for v, _ in MODELS if v == 0 or v >= c)
-        out.append(f'{I}<choose ParamRefId={a(pr_id(G["Model"]))}>')
-        out.append(f'{I}<when test="{visible}">')
         out.append(f'{I}<Channel Id="{AID}_CH-{c}" Name="Chip{c}" Number="{c}" '
                    f'Text="Puce {c} – circuits {first} à {last} (registres {c*100}…{c*100+67})">')
+        # condition sur le modèle à l'intérieur du canal (comme OpenKNX), pas autour
+        out.append(f'{I}  <choose ParamRefId={a(pr_id(G["Model"]))}>')
+        out.append(f'{I}  <when test="{visible}">')
         pb += 1
         out.append(f'{I}  <ParameterBlock Id="{AID}_PB-{pb}" Name="Chip{c}" Text="Puce {c}">')
         out.append(prr(d["Active"], I + "    "))
@@ -451,9 +454,9 @@ def xml_dynamic():
             out.append(f'{J}</ParameterBlock>')
         out.append(f'{I}    </when>')
         out.append(f'{I}  </choose>')
+        out.append(f"{I}  </when>")
+        out.append(f"{I}  </choose>")
         out.append(f"{I}</Channel>")
-        out.append(f"{I}</when>")
-        out.append(f"{I}</choose>")
     return out
 
 
@@ -503,10 +506,9 @@ EXTRA_BLOCKS = [
 ] + [
     (f"Gpio{g}", f"GPIO {g}", [
         ("p", f"G{g}Mode"),
-        ("when", f"G{g}Mode", "1", [("p", f"G{g}Invert"), ("p", f"G{g}Pullup"), ("p", f"G{g}Debounce"),
-                                    ("p", f"G{g}Cycle"), ("ko", XKO[f"G{g}State"])]),
-        ("when", f"G{g}Mode", "2", [("p", f"G{g}Invert"), ("p", f"G{g}Start"),
-                                    ("ko", XKO[f"G{g}Cmd"]), ("ko", XKO[f"G{g}State"])]),
+        ("when", f"G{g}Mode", "1 2", [("p", f"G{g}Invert"), ("ko", XKO[f"G{g}State"])]),
+        ("when", f"G{g}Mode", "1", [("p", f"G{g}Pullup"), ("p", f"G{g}Debounce"), ("p", f"G{g}Cycle")]),
+        ("when", f"G{g}Mode", "2", [("p", f"G{g}Start"), ("ko", XKO[f"G{g}Cmd"])]),
     ]) for g in (15, 16)
 ] + [
     ("Rs485", "RS485", [
@@ -743,10 +745,22 @@ def build_ha(nchips, model):
     return "\n".join(Y) + "\n"
 
 
+def check_unique(xml):
+    import collections
+    import re
+    dyn = xml[xml.find("<Dynamic>"):]
+    for tag in ("ParameterRefRef", "ComObjectRefRef"):
+        dup = [k for k, v in collections.Counter(re.findall(rf'<{tag} RefId="([^"]+)"', dyn)).items() if v > 1]
+        if dup:
+            raise SystemExit(f"{tag} présent plusieurs fois dans Dynamic (refusé par ETS) : {dup}")
+
+
 if __name__ == "__main__":
     (ROOT / "knx").mkdir(exist_ok=True)
     version = (ROOT / "VERSION").read_text().strip()
-    (ROOT / "knx" / "KinconyNx-KNX.xml").write_text(build_xml(), encoding="utf-8")
+    xml = build_xml()
+    check_unique(xml)
+    (ROOT / "knx" / "KinconyNx-KNX.xml").write_text(xml, encoding="utf-8")
     (ROOT / "src" / "knxprod.h").write_text(build_header(), encoding="utf-8")
     (ROOT / "src" / "version.h").write_text(
         "// Généré par tools/gen_knx.py depuis le fichier VERSION\n#pragma once\n"
