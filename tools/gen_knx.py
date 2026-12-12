@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parent.parent
 MANU = "M-00FA"            # fabricant "OpenKNX / KNX Association" (usage communautaire)
 OPENKNX_ID = 0xEE          # identifiant privé : à remplacer par un ID réservé si publication
 APP_NUMBER = 0x60          # n° d'application dans l'espace OPENKNX_ID
-APP_VERSION = 0x01         # incrémenter à chaque modification de la structure ETS
+APP_VERSION = 0x02         # incrémenter à chaque modification de la structure ETS
 APPNUM16 = (OPENKNX_ID << 8) | APP_NUMBER
 AID = f"{MANU}_A-{APPNUM16:04X}-{APP_VERSION:02X}-0000"
 HW_SERIAL = f"{APPNUM16:04X}"
@@ -51,11 +51,16 @@ def ptype_text(name, chars):
     PTYPES[name] = ("text", chars * 8, None)
 
 
+def ptype_check(name):
+    PTYPES[name] = ("check", 8, None)
+
+
 def ptype_ip(name, kind="HostAddress"):
     PTYPES[name] = ("ip", 32, kind)
 
 
 ptype_enum("YesNo", [(0, "Non"), (1, "Oui")])
+ptype_check("Check")
 MODELS = [(0, "Détection automatique"), (1, "N10 – 10 circuits"), (2, "N20 – 20 circuits"),
           (3, "N30 – 30 circuits"), (6, "N60 – 60 circuits")]
 ptype_enum("Model", MODELS)
@@ -125,6 +130,10 @@ G["DefPowThr"] = param("DefPowThr", "U16", "Défaut – envoi puissance sur vari
 G["DefEnThr"] = param("DefEnThr", "U16", "Défaut – envoi énergie sur variation de (Wh, 0 = non)", 100)
 G["DefCycle"] = param("DefCycle", "U16", "Défaut – envoi cyclique (s, 0 = non)", 300)
 G["TotPowThr"] = param("TotPowThr", "U16", "Puissance totale – envoi sur variation de (W, 0 = non)", 100)
+G["KoHeartbeat"] = param("KoHeartbeat", "Check", "Objet « En service »", 1)
+G["KoResetAll"] = param("KoResetAll", "Check", "Objet « RAZ énergie – tous les circuits »", 0)
+G["KoCommErr"] = param("KoCommErr", "Check", "Objet « Défaut communication mesure »", 1)
+G["KoTotal"] = param("KoTotal", "Check", "Objet « Puissance totale »", 1)
 G["TotCycle"] = param("TotCycle", "U16", "Puissance totale – envoi cyclique (s, 0 = non)", 60)
 
 X = {}
@@ -176,6 +185,13 @@ xp("I2cTempOff", "S16", "Correction température (0,1 °C)", 0)
 xp("I2cTempThr", "U16", "Température – envoi sur variation de (0,1 °C, 0 = non)", 5)
 xp("I2cHumThr", "U16", "Humidité – envoi sur variation de (%, 0 = non)", 2)
 xp("I2cCycle", "U16", "Envoi cyclique (s, 0 = non)", 300)
+# objets des fonctions
+xp("KoEth", "Check", "Objet « Ethernet connecté »", 0)
+xp("KoWifi", "Check", "Objet « Wi-Fi connecté »", 0)
+xp("KoSdErr", "Check", "Objet « Carte SD en erreur »", 0)
+xp("KoLoraSend", "Check", "Objet « LoRa – émettre maintenant »", 0)
+xp("KoI2cTemp", "Check", "Objet « Température »", 1)
+xp("KoI2cHum", "Check", "Objet « Humidité »", 1)
 # GPIO
 for g in (15, 16):
     xp(f"G{g}Mode", "GpioMode", "Fonction", 0)
@@ -196,6 +212,13 @@ for c in range(1, NB_CHIPS + 1):
     d["PowThr"] = param(f"Chip{c}PowThr", "U16", "Puissance de la puce – envoi sur variation de (W, 0 = non)", 50)
     d["EnThr"] = param(f"Chip{c}EnThr", "U16", "Énergie de la puce – envoi sur variation de (Wh, 0 = non)", 100)
     d["Cycle"] = param(f"Chip{c}Cycle", "U16", "Envoi cyclique des valeurs de la puce (s, 0 = non)", 300)
+    d["KoVolt"] = param(f"Chip{c}KoVolt", "Check", "Objet « Tension »", 1)
+    d["KoFreq"] = param(f"Chip{c}KoFreq", "Check", "Objet « Fréquence »", 0)
+    d["KoTemp"] = param(f"Chip{c}KoTemp", "Check", "Objet « Température de la puce »", 0)
+    d["KoPf"] = param(f"Chip{c}KoPf", "Check", "Objet « Facteur de puissance »", 0)
+    d["KoEnergy"] = param(f"Chip{c}KoEnergy", "Check", "Objet « Énergie (somme puce) »", 1)
+    d["KoPower"] = param(f"Chip{c}KoPower", "Check", "Objet « Puissance (somme puce) »", 1)
+    d["KoReset"] = param(f"Chip{c}KoReset", "Check", "Objet « RAZ énergie puce »", 0)
     CHIP.append(d)
 
 CH = []
@@ -208,6 +231,10 @@ for n in range(1, NB_CH + 1):
     d["PowThr"] = param(f"Ch{n}PowThr", "U16", "Puissance – envoi sur variation de (W, 0 = non)", 50)
     d["EnThr"] = param(f"Ch{n}EnThr", "U16", "Énergie – envoi sur variation de (Wh, 0 = non)", 100)
     d["Cycle"] = param(f"Ch{n}Cycle", "U16", "Envoi cyclique (s, 0 = non)", 300)
+    d["KoCur"] = param(f"Ch{n}KoCur", "Check", "Objet « Courant »", 1)
+    d["KoPow"] = param(f"Ch{n}KoPow", "Check", "Objet « Puissance »", 1)
+    d["KoEn"] = param(f"Ch{n}KoEn", "Check", "Objet « Énergie »", 1)
+    d["KoReset"] = param(f"Ch{n}KoReset", "Check", "Objet « RAZ énergie »", 0)
     CH.append(d)
 
 PARAM_SIZE = _offset
@@ -324,6 +351,9 @@ def xml_ptypes():
             t = "signedInt" if signed else "unsignedInt"
             out.append(f'                <TypeNumber SizeInBit="{bits}" Type="{t}" '
                        f'minInclusive="{lo}" maxInclusive="{hi}" />')
+        elif kind == "check":
+            out.append(f'                <TypeNumber SizeInBit="{bits}" Type="unsignedInt" '
+                       f'minInclusive="0" maxInclusive="1" UIHint="CheckBox" />')
         elif kind == "ip":
             out.append(f'                <TypeIPAddress AddressType="{extra}" />')
         else:
@@ -385,173 +415,213 @@ def korr(n, ind):
     return f'{ind}<ComObjectRefRef RefId={a(or_id(n))} />'
 
 
+# ---------------------------------------------------------------- Dynamic --
+# Éléments de page :
+#   ("p", param)  ("sep", texte)  ("ko", n°)  ("when", param, "valeurs", [éléments])
+# Chaque paramètre et chaque objet ne doit apparaître qu'une fois (contrôlé par check_unique).
+def P(x):
+    return ("p", x)
+
+
+def W(param_, vals, items):
+    return ("when", param_, vals, items)
+
+
+def K(n):
+    return ("ko", n)
+
+
+def SEP(t):
+    return ("sep", t)
+
+
+def page_general():
+    return [
+        P(G["Model"]), P(G["StartupDelay"]), P(G["EnergyFmt"]), P(G["BidirCT"]),
+        P(G["MinInterval"]), P(G["MaxRate"]),
+        SEP("Règles d'envoi par défaut des circuits"),
+        P(G["DefCurThr"]), P(G["DefPowThr"]), P(G["DefEnThr"]), P(G["DefCycle"]),
+        SEP("Objets généraux"),
+        P(G["KoHeartbeat"]), W(G["KoHeartbeat"], "1", [P(G["Heartbeat"]), K(KO_HEARTBEAT)]),
+        P(G["KoCommErr"]), W(G["KoCommErr"], "1", [K(KO_COMM_ERR)]),
+        P(G["KoResetAll"]), W(G["KoResetAll"], "1", [K(KO_RESET_ALL)]),
+        P(G["KoTotal"]), W(G["KoTotal"], "1", [P(G["TotPowThr"]), P(G["TotCycle"]), K(KO_TOTAL_POW)]),
+    ]
+
+
+def page_network():
+    return [
+        SEP("Ethernet (W5500). La communication KNX IP passe toujours par Ethernet."),
+        P(X["IpMode"]), W(X["IpMode"], "1", [P(X["IpAddr"]), P(X["IpMask"]), P(X["IpGw"]), P(X["IpDns"])]),
+        P(X["Hostname"]),
+        P(X["KoEth"]), W(X["KoEth"], "1", [K(XKO["EthLink"])]),
+        SEP("Wi-Fi : Modbus TCP, page web et OTA uniquement. SSID et mot de passe sur la page web."),
+        P(X["WifiMode"]),
+        W(X["WifiMode"], "1 2", [P(X["KoWifi"]), W(X["KoWifi"], "1", [K(XKO["WifiLink"])])]),
+    ]
+
+
+def page_time():
+    return [
+        P(X["TimeSrc"]),
+        W(X["TimeSrc"], "1", [K(XKO["DateTime"])]),
+        W(X["TimeSrc"], "2", [P(X["NtpServer"])]),
+    ]
+
+
+def component_pages():
+    gpio = []
+    for g in (15, 16):
+        gpio += [
+            SEP(f"GPIO {g}"),
+            P(X[f"G{g}Mode"]),
+            W(X[f"G{g}Mode"], "1 2", [P(X[f"G{g}Invert"]), K(XKO[f"G{g}State"])]),
+            W(X[f"G{g}Mode"], "1", [P(X[f"G{g}Pullup"]), P(X[f"G{g}Debounce"]), P(X[f"G{g}Cycle"])]),
+            W(X[f"G{g}Mode"], "2", [P(X[f"G{g}Start"]), K(XKO[f"G{g}Cmd"])]),
+        ]
+    return [
+        ("Services", "Modbus TCP, web, OTA", [
+            P(X["MbEnable"]), W(X["MbEnable"], "1", [P(X["MbPort"])]),
+            P(X["WebEnable"]), P(X["OtaEnable"]), P(X["WebPass"]),
+            SEP("Le firmware n'utilise aucun service cloud : aucune donnée n'est envoyée hors du réseau local."),
+        ]),
+        ("Oled", "Écran OLED", [
+            P(X["OledEnable"]),
+            W(X["OledEnable"], "1", [P(X["OledRot"]), P(X["OledContrast"]), P(X["OledTimeout"])]),
+        ]),
+        ("Sd", "Carte SD", [
+            P(X["SdEnable"]),
+            W(X["SdEnable"], "1", [P(X["SdInterval"]), P(X["SdContent"]), P(X["SdKeep"]),
+                                   P(X["KoSdErr"]), W(X["KoSdErr"], "1", [K(XKO["SdError"])])]),
+        ]),
+        ("Lora", "LoRa", [
+            P(X["LoraEnable"]),
+            W(X["LoraEnable"], "1", [P(X["LoraFreq"]), P(X["LoraSF"]), P(X["LoraBW"]), P(X["LoraPower"]),
+                                     P(X["LoraSync"]), P(X["LoraInterval"]), P(X["LoraContent"]),
+                                     P(X["KoLoraSend"]), W(X["KoLoraSend"], "1", [K(XKO["LoraSend"])])]),
+        ]),
+        ("I2c", "Capteur I2C", [
+            P(X["I2cSensor"]),
+            W(X["I2cSensor"], "1 2 3 4", [
+                P(X["I2cTempOff"]), P(X["I2cCycle"]),
+                P(X["KoI2cTemp"]), W(X["KoI2cTemp"], "1", [P(X["I2cTempThr"]), K(XKO["I2cTemp"])]),
+                P(X["KoI2cHum"]), W(X["KoI2cHum"], "1", [P(X["I2cHumThr"]), K(XKO["I2cHum"])]),
+            ]),
+        ]),
+        ("Gpio", "GPIO 15 et 16", gpio),
+        ("Rs485", "RS485", [
+            SEP("Le port RS485 est câblé sur le processeur de mesure (ARM), pas sur l'ESP32 : "
+                "il reste actif en Modbus RTU esclave quel que soit ce firmware."),
+            SEP("Ses réglages (adresse, vitesse) se font avec le logiciel PC Kincony ou par Modbus TCP "
+                "(requêtes relayées vers l'ARM)."),
+        ]),
+    ]
+
+
+def chip_page(c):
+    d = CHIP[c - 1]
+    ko = lambda i: K(CHIP_KO_BASE + (c - 1) * CHIP_KO_STEP + i)
+    return [
+        P(d["Active"]),
+        W(d["Active"], "1", [
+            P(d["Cycle"]),
+            P(d["KoVolt"]), W(d["KoVolt"], "1", [P(d["VoltThr"]), ko(0)]),
+            P(d["KoFreq"]), W(d["KoFreq"], "1", [P(d["FreqThr"]), ko(1)]),
+            P(d["KoTemp"]), W(d["KoTemp"], "1", [P(d["TempThr"]), ko(2)]),
+            P(d["KoPf"]), W(d["KoPf"], "1", [P(d["PfThr"]), ko(3)]),
+            P(d["KoEnergy"]), W(d["KoEnergy"], "1", [P(d["EnThr"]), ko(4)]),
+            P(d["KoPower"]), W(d["KoPower"], "1", [P(d["PowThr"]), ko(5)]),
+            P(d["KoReset"]), W(d["KoReset"], "1", [ko(6)]),
+        ]),
+    ]
+
+
+def circuit_page(n):
+    q = CH[n - 1]
+    ko = lambda i: K(CH_KO_BASE + (n - 1) * CH_KO_STEP + i)
+    return [
+        P(q["Active"]),
+        W(q["Active"], "1", [
+            P(q["Name"]),
+            P(q["KoCur"]), W(q["KoCur"], "1", [ko(0)]),
+            P(q["KoPow"]), W(q["KoPow"], "1", [ko(1)]),
+            P(q["KoEn"]), W(q["KoEn"], "1", [ko(2)]),
+            P(q["KoReset"]), W(q["KoReset"], "1", [ko(3)]),
+            P(q["Mode"]),
+            W(q["Mode"], "1", [
+                W(q["KoCur"], "1", [P(q["CurThr"])]),
+                W(q["KoPow"], "1", [P(q["PowThr"])]),
+                W(q["KoEn"], "1", [P(q["EnThr"])]),
+                P(q["Cycle"]),
+            ]),
+        ]),
+    ]
+
+
+_ids = {"pb": 0, "ps": 0}
+
+
+def render_items(items, I, out):
+    for it in items:
+        if it[0] == "p":
+            out.append(prr(it[1], I))
+        elif it[0] == "sep":
+            _ids["ps"] += 1
+            out.append(f'{I}<ParameterSeparator Id="{AID}_PS-{_ids["ps"]}" Text={a(it[1])} />')
+        elif it[0] == "ko":
+            out.append(korr(it[1], I))
+        else:
+            _, par, vals, sub_items = it
+            out.append(f'{I}<choose ParamRefId={a(pr_id(par))}>')
+            out.append(f'{I}  <when test="{vals}">')
+            render_items(sub_items, I + "    ", out)
+            out.append(f'{I}  </when>')
+            out.append(f'{I}</choose>')
+
+
+def render_block(name, text, items, I, out, text_param=None):
+    _ids["pb"] += 1
+    extra = f' TextParameterRefId={a(pr_id(text_param))}' if text_param else ""
+    out.append(f'{I}<ParameterBlock Id="{AID}_PB-{_ids["pb"]}" Name={a(name)} Text={a(text)}{extra}>')
+    render_items(items, I + "  ", out)
+    out.append(f'{I}</ParameterBlock>')
+
+
 def xml_dynamic():
     I = "            "
     out = [f"{I}<ChannelIndependentBlock>"]
-    out.append(f'{I}  <ParameterBlock Id="{AID}_PB-1" Name="General" Text="Général">')
-    for key in ["Model", "StartupDelay", "Heartbeat", "EnergyFmt", "BidirCT", "MinInterval", "MaxRate"]:
-        out.append(prr(G[key], I + "    "))
-    out.append(f'{I}    <ParameterSeparator Id="{AID}_PS-1" Text="Règles d\'envoi par défaut des circuits" />')
-    for key in ["DefCurThr", "DefPowThr", "DefEnThr", "DefCycle"]:
-        out.append(prr(G[key], I + "    "))
-    out.append(f'{I}    <ParameterSeparator Id="{AID}_PS-2" Text="Puissance totale (60 circuits)" />')
-    for key in ["TotPowThr", "TotCycle"]:
-        out.append(prr(G[key], I + "    "))
-    for n in (KO_HEARTBEAT, KO_RESET_ALL, KO_COMM_ERR, KO_TOTAL_POW):
-        out.append(korr(n, I + "    "))
-    out.append(f"{I}  </ParameterBlock>")
-    out += xml_extra_blocks(I + "  ")
+    render_block("General", "Général", page_general(), I + "  ", out)
+    render_block("Network", "Réseau", page_network(), I + "  ", out)
+    render_block("Time", "Heure", page_time(), I + "  ", out)
     out.append(f"{I}</ChannelIndependentBlock>")
 
-    pb = 1
-    ps = 2
+    # Groupe « Paramètres des composants »
+    out.append(f'{I}<Channel Id="{AID}_CH-1" Name="Components" Number="1" Text="Paramètres des composants">')
+    for name, text, items in component_pages():
+        render_block(name, text, items, I + "  ", out)
+    out.append(f"{I}</Channel>")
+
+    # Un groupe par puce de comptage (ETS n'affiche que deux niveaux)
     for c in range(1, NB_CHIPS + 1):
-        d = CHIP[c - 1]
         first = (c - 1) * CH_PER_CHIP + 1
         last = c * CH_PER_CHIP
         visible = " ".join(str(v) for v, _ in MODELS if v == 0 or v >= c)
-        out.append(f'{I}<Channel Id="{AID}_CH-{c}" Name="Chip{c}" Number="{c}" '
-                   f'Text="Puce {c} – circuits {first} à {last} (registres {c*100}…{c*100+67})">')
-        # condition sur le modèle à l'intérieur du canal (comme OpenKNX), pas autour
-        out.append(f'{I}  <choose ParamRefId={a(pr_id(G["Model"]))}>')
-        out.append(f'{I}  <when test="{visible}">')
-        pb += 1
-        out.append(f'{I}  <ParameterBlock Id="{AID}_PB-{pb}" Name="Chip{c}" Text="Puce {c}">')
-        out.append(prr(d["Active"], I + "    "))
-        out.append(f'{I}    <choose ParamRefId={a(pr_id(d["Active"]))}>')
-        out.append(f'{I}      <when test="1">')
-        for key in ["VoltThr", "FreqThr", "TempThr", "PfThr", "PowThr", "EnThr", "Cycle"]:
-            out.append(prr(d[key], I + "        "))
-        for i in range(len(CHIP_KO)):
-            out.append(korr(CHIP_KO_BASE + (c - 1) * CHIP_KO_STEP + i, I + "        "))
-        out.append(f"{I}      </when>")
-        out.append(f"{I}    </choose>")
-        out.append(f"{I}  </ParameterBlock>")
-        out.append(f'{I}  <choose ParamRefId={a(pr_id(d["Active"]))}>')
-        out.append(f'{I}    <when test="1">')
+        J = I + "  "
+        out.append(f'{I}<Channel Id="{AID}_CH-{c + 1}" Name="Chip{c}" Number="{c + 1}" '
+                   f'Text="Puce de comptage {c} – circuits {first} à {last}">')
+        out.append(f'{J}<choose ParamRefId={a(pr_id(G["Model"]))}>')
+        out.append(f'{J}  <when test="{visible}">')
+        render_block(f"Chip{c}", f"Puce {c} (registres {c * 100}…{c * 100 + 67})", chip_page(c), J + "    ", out)
+        out.append(f'{J}    <choose ParamRefId={a(pr_id(CHIP[c - 1]["Active"]))}>')
+        out.append(f'{J}      <when test="1">')
         for n in range(first, last + 1):
-            q = CH[n - 1]
-            pb += 1
-            ps += 1
-            J = I + "      "
-            out.append(f'{J}<ParameterBlock Id="{AID}_PB-{pb}" Name="Ch{n}" '
-                       f'Text={a("Circuit " + str(n) + " {{0: }}")} TextParameterRefId={a(pr_id(q["Name"]))}>')
-            out.append(prr(q["Active"], J + "  "))
-            out.append(f'{J}  <choose ParamRefId={a(pr_id(q["Active"]))}>')
-            out.append(f'{J}    <when test="1">')
-            out.append(prr(q["Name"], J + "      "))
-            out.append(prr(q["Mode"], J + "      "))
-            out.append(f'{J}      <choose ParamRefId={a(pr_id(q["Mode"]))}>')
-            out.append(f'{J}        <when test="1">')
-            for key in ["CurThr", "PowThr", "EnThr", "Cycle"]:
-                out.append(prr(q[key], J + "          "))
-            out.append(f'{J}        </when>')
-            out.append(f'{J}      </choose>')
-            for i in range(len(CH_KO)):
-                out.append(korr(CH_KO_BASE + (n - 1) * CH_KO_STEP + i, J + "      "))
-            out.append(f'{J}    </when>')
-            out.append(f'{J}  </choose>')
-            out.append(f'{J}</ParameterBlock>')
-        out.append(f'{I}    </when>')
-        out.append(f'{I}  </choose>')
-        out.append(f"{I}  </when>")
-        out.append(f"{I}  </choose>")
+            render_block(f"Ch{n}", "Circuit " + str(n) + " {{0: }}", circuit_page(n), J + "        ", out,
+                         text_param=CH[n - 1]["Name"])
+        out.append(f'{J}      </when>')
+        out.append(f'{J}    </choose>')
+        out.append(f'{J}  </when>')
+        out.append(f'{J}</choose>')
         out.append(f"{I}</Channel>")
-    return out
-
-
-# Description des pages supplémentaires :
-#   ("p", clé)  ("sep", texte)  ("ko", n°)  ("when", clé, "valeurs", [éléments])
-EXTRA_BLOCKS = [
-    ("Network", "Réseau", [
-        ("sep", "Ethernet (W5500). La communication KNX IP passe toujours par Ethernet."),
-        ("p", "IpMode"),
-        ("when", "IpMode", "1", [("p", "IpAddr"), ("p", "IpMask"), ("p", "IpGw"), ("p", "IpDns")]),
-        ("p", "Hostname"), ("ko", XKO["EthLink"]),
-        ("sep", "Wi-Fi : Modbus TCP, page web et OTA uniquement. SSID et mot de passe sur la page web."),
-        ("p", "WifiMode"),
-        ("when", "WifiMode", "1 2", [("ko", XKO["WifiLink"])]),
-    ]),
-    ("Services", "Modbus TCP, web, OTA", [
-        ("p", "MbEnable"), ("when", "MbEnable", "1", [("p", "MbPort")]),
-        ("p", "WebEnable"), ("p", "OtaEnable"),
-        ("p", "WebPass"),
-        ("sep", "Le firmware n'utilise aucun service cloud : aucune donnée n'est envoyée hors du réseau local."),
-    ]),
-    ("Time", "Heure", [
-        ("p", "TimeSrc"),
-        ("when", "TimeSrc", "1", [("ko", XKO["DateTime"])]),
-        ("when", "TimeSrc", "2", [("p", "NtpServer")]),
-    ]),
-    ("Oled", "Écran OLED", [
-        ("p", "OledEnable"),
-        ("when", "OledEnable", "1", [("p", "OledRot"), ("p", "OledContrast"), ("p", "OledTimeout")]),
-    ]),
-    ("Sd", "Carte SD", [
-        ("p", "SdEnable"),
-        ("when", "SdEnable", "1", [("p", "SdInterval"), ("p", "SdContent"), ("p", "SdKeep"),
-                                   ("ko", XKO["SdError"])]),
-    ]),
-    ("Lora", "LoRa", [
-        ("p", "LoraEnable"),
-        ("when", "LoraEnable", "1", [("p", "LoraFreq"), ("p", "LoraSF"), ("p", "LoraBW"), ("p", "LoraPower"),
-                                     ("p", "LoraSync"), ("p", "LoraInterval"), ("p", "LoraContent"),
-                                     ("ko", XKO["LoraSend"])]),
-    ]),
-    ("I2c", "Capteur I2C", [
-        ("p", "I2cSensor"),
-        ("when", "I2cSensor", "1 2 3 4", [("p", "I2cTempOff"), ("p", "I2cTempThr"), ("p", "I2cHumThr"),
-                                          ("p", "I2cCycle"), ("ko", XKO["I2cTemp"]), ("ko", XKO["I2cHum"])]),
-    ]),
-] + [
-    (f"Gpio{g}", f"GPIO {g}", [
-        ("p", f"G{g}Mode"),
-        ("when", f"G{g}Mode", "1 2", [("p", f"G{g}Invert"), ("ko", XKO[f"G{g}State"])]),
-        ("when", f"G{g}Mode", "1", [("p", f"G{g}Pullup"), ("p", f"G{g}Debounce"), ("p", f"G{g}Cycle")]),
-        ("when", f"G{g}Mode", "2", [("p", f"G{g}Start"), ("ko", XKO[f"G{g}Cmd"])]),
-    ]) for g in (15, 16)
-] + [
-    ("Rs485", "RS485", [
-        ("sep", "Le port RS485 est câblé sur le processeur de mesure (ARM), pas sur l'ESP32 : "
-                "il reste actif en Modbus RTU esclave quel que soit ce firmware."),
-        ("sep", "Ses réglages (adresse, vitesse) se font avec le logiciel PC Kincony ou par Modbus TCP "
-                "(requêtes relayées vers l'ARM)."),
-    ]),
-]
-
-_ps_counter = [100]
-
-
-def xml_extra_blocks(ind):
-    out = []
-    pb = 900
-    seen_ko = set()
-
-    def items(lst, I):
-        for it in lst:
-            if it[0] == "p":
-                out.append(prr(X[it[1]], I))
-            elif it[0] == "sep":
-                _ps_counter[0] += 1
-                out.append(f'{I}<ParameterSeparator Id="{AID}_PS-{_ps_counter[0]}" Text={a(it[1])} />')
-            elif it[0] == "ko":
-                if True:  # un même objet peut figurer dans des branches exclusives
-                    seen_ko.add(it[1])
-                    out.append(korr(it[1], I))
-            else:
-                _, key, vals, sub_items = it
-                out.append(f'{I}<choose ParamRefId={a(pr_id(X[key]))}>')
-                out.append(f'{I}  <when test="{vals}">')
-                items(sub_items, I + "    ")
-                out.append(f'{I}  </when>')
-                out.append(f'{I}</choose>')
-
-    for name, text, lst in EXTRA_BLOCKS:
-        pb += 1
-        seen_ko.clear()
-        out.append(f'{ind}<ParameterBlock Id="{AID}_PB-{pb}" Name={a(name)} Text={a(text)}>')
-        items(lst, ind + "  ")
-        out.append(f'{ind}</ParameterBlock>')
     return out
 
 

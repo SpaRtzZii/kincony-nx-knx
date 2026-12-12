@@ -21,4 +21,6 @@ La version de l'application ETS (`APP_VERSION` dans `tools/gen_knx.py`) n'augmen
 - Capteur I2C température/humidité (SHT3x, SHT4x, AHT10/20).
 - GPIO 15 et 16 : entrée binaire ou sortie pilotées par KNX.
 - Toutes ces fonctions activables et réglables dans ETS.
+- Pages ETS regroupées (Général, Réseau, Heure, Paramètres des composants, une page par puce de comptage)
+  et case à cocher par objet de groupe pour masquer les objets inutilisés (application ETS version 2).
 - Aucun service cloud ni télémétrie.

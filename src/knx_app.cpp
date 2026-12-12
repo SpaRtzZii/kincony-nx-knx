@@ -26,6 +26,7 @@ namespace knxapp
         };
 
         Tx tx[KO_MAX + 1];
+        bool koEn[KO_MAX + 1];      // objet activé dans ETS (case « Objet … »)
         bool isStarted = false;
         bool appOk = false;
         uint32_t startMs = 0;
@@ -75,6 +76,8 @@ namespace knxapp
         // Met à jour l'objet (lecture possible) et émet si une règle d'envoi est remplie.
         void publish(uint16_t ko, const KNXValue& val, const Dpt& dpt, float v, float thr, uint16_t cycleS)
         {
+            if (!koEn[ko])
+                return;
             GroupObject& go = knx.getGroupObject(ko);
             if (due(ko, v, thr, cycleS) && takeToken())
             {
@@ -201,6 +204,30 @@ namespace knxapp
             }
         }
 
+        // Objets désactivés dans ETS : ni envoi ni mise à jour
+        void readObjectEnables()
+        {
+            for (int k = 0; k <= KO_MAX; k++)
+                koEn[k] = true;
+            koEn[KO_HEARTBEAT] = knx.paramByte(P_KoHeartbeat);
+            koEn[KO_RESET_ALL] = knx.paramByte(P_KoResetAll);
+            koEn[KO_COMM_ERR] = knx.paramByte(P_KoCommErr);
+            koEn[KO_TOTAL_POWER] = knx.paramByte(P_KoTotal);
+            koEn[KO_ETHLINK] = knx.paramByte(P_KoEth);
+            koEn[KO_WIFILINK] = knx.paramByte(P_KoWifi) && cfg.wifiMode;
+            koEn[KO_SDERROR] = knx.paramByte(P_KoSdErr) && cfg.sdEnable;
+            koEn[KO_LORASEND] = knx.paramByte(P_KoLoraSend) && cfg.loraEnable;
+            koEn[KO_I2CTEMP] = knx.paramByte(P_KoI2cTemp) && cfg.i2cSensor;
+            koEn[KO_I2CHUM] = knx.paramByte(P_KoI2cHum) && cfg.i2cSensor;
+            // les cases « Objet » d'une puce / d'un circuit suivent l'ordre des objets
+            for (int c = 0; c < NX_MAX_CHIPS; c++)
+                for (int i = 0; i <= KOC_RESET; i++)
+                    koEn[KO_CHIP_BASE + c * KO_CHIP_STEP + i] = knx.paramByte(P_CHIP(c, KoVolt) + i);
+            for (int n = 0; n < NX_NB_CH; n++)
+                for (int i = 0; i <= KOCH_RESET; i++)
+                    koEn[KO_CH_BASE + n * KO_CH_STEP + i] = knx.paramByte(P_CH(n, KoCur) + i);
+        }
+
         void readParams()
         {
             pStartup = knx.paramByte(P_StartupDelay);
@@ -274,7 +301,7 @@ namespace knxapp
 
             // état de la communication avec l'ARM
             bool comm = nx::online();
-            if (!commSent || comm != lastComm)
+            if (koEn[KO_COMM_ERR] && (!commSent || comm != lastComm))
             {
                 if (takeToken())
                 {
@@ -344,7 +371,7 @@ namespace knxapp
         void processFeatures()
         {
             auto onChange = [](uint16_t ko, bool v, Tx& t) {
-                if (!t.sent || (t.last != 0) != v)
+                if (koEn[ko] && (!t.sent || (t.last != 0) != v))
                 {
                     if (!takeToken())
                         return;
@@ -357,7 +384,7 @@ namespace knxapp
             onChange(KO_ETHLINK, net::ethUp(), tx[KO_ETHLINK]);
             if (cfg.wifiMode)
                 onChange(KO_WIFILINK, net::wifiUp(), tx[KO_WIFILINK]);
-            if (cfg.sdEnable && (!tx[KO_SDERROR].sent || (tx[KO_SDERROR].last != 0) != sdlog::hasError()) && takeToken())
+            if (koEn[KO_SDERROR] && (!tx[KO_SDERROR].sent || (tx[KO_SDERROR].last != 0) != sdlog::hasError()) && takeToken())
             {
                 knx.getGroupObject(KO_SDERROR).value(sdlog::hasError(), DPT_Alarm);
                 tx[KO_SDERROR] = {(float)sdlog::hasError(), millis(), true};
@@ -416,6 +443,7 @@ namespace knxapp
         {
             readSettings();
             readParams();
+            readObjectEnables();
             initObjects();
             Serial.printf("[KNX] configuré – adresse %s\n", individualAddress().c_str());
         }
@@ -452,7 +480,7 @@ namespace knxapp
             return;
 
         uint32_t now = millis();
-        if (pHeartbeat && (lastHeartbeat == 0 || now - lastHeartbeat >= pHeartbeat * 60000UL))
+        if (koEn[KO_HEARTBEAT] && pHeartbeat && (lastHeartbeat == 0 || now - lastHeartbeat >= pHeartbeat * 60000UL))
         {
             if (takeToken())
             {

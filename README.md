@@ -93,9 +93,14 @@ Remarques :
 
 `knx/KinconyNx-KNX.xml` est converti en `.knxprod` par l'OpenKNX Toolbox, ou par `ETS-Applikation/Build-knxprod.ps1` du paquet (ETS + [OpenKNXproducer](https://github.com/OpenKNX/OpenKNXproducer) requis).
 
-- **Général** : modèle, délai de démarrage, heartbeat, format d'énergie, mode CT bidirectionnel, intervalle minimal par objet, limiteur de débit (20 télégrammes/s par défaut), règles d'envoi par défaut, puissance totale.
-- **Puce 1…6** (affichées selon le modèle) : activation, seuils de tension, fréquence, température, facteur de puissance, puissance et énergie, envoi cyclique.
-- **Circuit 1…60** : activation, nom (repris dans les objets), règles par défaut ou personnalisées.
+Organisation des pages :
+
+- **Général** : modèle, délai de démarrage, format d'énergie, mode CT bidirectionnel, intervalle minimal par objet, limiteur de débit, règles d'envoi par défaut, objets généraux.
+- **Réseau**, **Heure**.
+- **Paramètres des composants** : Modbus TCP / web / OTA, écran OLED, carte SD, LoRa, capteur I2C, GPIO 15 et 16, RS485.
+- **Puce de comptage 1…6** (selon le modèle) : page de la puce, puis Circuit 1…10 (nom repris dans les objets, règles par défaut ou personnalisées).
+
+**Chaque objet de groupe a sa case « Objet … »** : un objet décoché disparaît de la liste des objets et n'est jamais émis ; ses réglages d'envoi ne s'affichent que s'il est coché.
 
 | N° | Objet | DPT |
 |---|---|---|
