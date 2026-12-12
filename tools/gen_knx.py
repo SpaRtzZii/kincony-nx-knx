@@ -615,11 +615,16 @@ def build_xml():
              f'HasIndividualAddress="true" HasApplicationProgram="true" IsIPEnabled="true">')
     L.append('          <Products>')
     L.append(f'            <Product Id="{PROD_ID}" Text="Kincony N10 / N20 / N30 / N60 – compteur d\'énergie (KNX IP + Modbus TCP)" '
-             f'OrderNumber="{ORDER}" IsRailMounted="true" DefaultLanguage="{LANG}" />')
+             f'OrderNumber="{ORDER}" IsRailMounted="true" DefaultLanguage="{LANG}">')
+    # Marquage « enregistré », comme les produits OpenKNX : sans lui, ETS refuse l'import
+    # (« Aucune licence valide trouvée pour tester le(s) produit(s) non enregistré(s) »).
+    L.append('              <RegistrationInfo RegistrationStatus="Registered" />')
+    L.append('            </Product>')
     L.append('          </Products>')
     L.append('          <Hardware2Programs>')
     L.append(f'            <Hardware2Program Id="{HP_ID}" MediumTypes="MT-5">')
     L.append(f'              <ApplicationProgramRef RefId="{AID}" />')
+    L.append(f'              <RegistrationInfo RegistrationStatus="Registered" RegistrationNumber="0001/1{APP_VERSION}" />')
     L.append('            </Hardware2Program>')
     L.append('          </Hardware2Programs>')
     L.append('        </Hardware>')

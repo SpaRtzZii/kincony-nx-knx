@@ -4522,11 +4522,14 @@
       <Hardware>
         <Hardware Id="M-00FA_H-EE60-1" Name="Kincony Nx ESP32-S3" SerialNumber="EE60" VersionNumber="1" HasIndividualAddress="true" HasApplicationProgram="true" IsIPEnabled="true">
           <Products>
-            <Product Id="M-00FA_H-EE60-1_P-KINCONY.2DNX" Text="Kincony N10 / N20 / N30 / N60 – compteur d'énergie (KNX IP + Modbus TCP)" OrderNumber="KINCONY-NX" IsRailMounted="true" DefaultLanguage="fr-FR" />
+            <Product Id="M-00FA_H-EE60-1_P-KINCONY.2DNX" Text="Kincony N10 / N20 / N30 / N60 – compteur d'énergie (KNX IP + Modbus TCP)" OrderNumber="KINCONY-NX" IsRailMounted="true" DefaultLanguage="fr-FR">
+              <RegistrationInfo RegistrationStatus="Registered" />
+            </Product>
           </Products>
           <Hardware2Programs>
             <Hardware2Program Id="M-00FA_H-EE60-1_HP-EE60-01-0000" MediumTypes="MT-5">
               <ApplicationProgramRef RefId="M-00FA_A-EE60-01-0000" />
+              <RegistrationInfo RegistrationStatus="Registered" RegistrationNumber="0001/11" />
             </Hardware2Program>
           </Hardware2Programs>
         </Hardware>
