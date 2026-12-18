@@ -2,6 +2,7 @@
 // Aucun service cloud : rien n'est envoyé hors du réseau local (hors NTP si choisi).
 #include "net.h"
 #include <ETH.h>
+#include <esp_eth.h>
 #include <WiFi.h>
 #include <SPI.h>
 #include <ESPmDNS.h>
@@ -41,6 +42,37 @@ namespace net
         bool oledOk = false;
         bool oledOn = true;
 #endif
+
+        // Accès direct aux registres du W5500 (adresse = offset << 16, bloc commun)
+        constexpr uint32_t W5500_PHYCFGR = 0x002E0000;
+        constexpr uint32_t W5500_VERSIONR = 0x00390000;
+
+        bool w5500Read(uint32_t reg, uint32_t& val)
+        {
+            if (!ETH.handle())
+                return false;
+            esp_eth_phy_reg_rw_data_t rw = {reg, &val};
+            return esp_eth_ioctl(ETH.handle(), ETH_CMD_READ_PHY_REG, &rw) == ESP_OK;
+        }
+
+        bool w5500Write(uint32_t reg, uint32_t val)
+        {
+            if (!ETH.handle())
+                return false;
+            esp_eth_phy_reg_rw_data_t rw = {reg, &val};
+            return esp_eth_ioctl(ETH.handle(), ETH_CMD_WRITE_PHY_REG, &rw) == ESP_OK;
+        }
+
+        // PHYCFGR : bit7 RST (0 = reset), bit6 OPMD (1 = config. par registre), bits5-3 OPMDC,
+        //           bit2 DPX, bit1 SPD, bit0 LNK
+        String phyText(uint32_t v)
+        {
+            char b[80];
+            snprintf(b, sizeof b, "PHYCFGR=0x%02X (LNK=%u SPD=%s DPX=%s OPMD=%s OPMDC=%u)", (unsigned)(v & 0xFF),
+                     (unsigned)(v & 1), (v & 2) ? "100" : "10", (v & 4) ? "FD" : "HD",
+                     (v & 0x40) ? "registre" : "broches", (unsigned)((v >> 3) & 7));
+            return String(b);
+        }
 
         IPAddress toIp(uint32_t v) { return IPAddress(v >> 24, (v >> 16) & 0xFF, (v >> 8) & 0xFF, v & 0xFF); }
 
@@ -536,6 +568,20 @@ m.textContent='Envoi en cours…';x.open('POST','/update');x.send(d)}
                           ethBegun && ETH.linkUp() ? "OUI" : "NON",
                           ethBegun && ETH.linkUp() ? (String(ETH.linkSpeed()) + "Mb " + (ETH.fullDuplex() ? "FD" : "HD")).c_str() : "",
                           ethBegun ? ETH.macAddress().c_str() : "-", ETH.localIP().toString().c_str());
+            uint32_t ver = 0, phy = 0;
+            bool okV = w5500Read(W5500_VERSIONR, ver), okP = w5500Read(W5500_PHYCFGR, phy);
+            Serial.printf("[ETH] W5500 VERSIONR=%s0x%02X (attendu 0x04) %s\n", okV ? "" : "(lecture KO) ",
+                          (unsigned)(ver & 0xFF), okP ? phyText(phy).c_str() : "PHYCFGR lecture KO");
+
+            // Relance de l'auto-négociation (toutes les 30 s tant qu'il n'y a pas de lien)
+            static uint8_t tries = 0;
+            if (ethBegun && !ETH.linkUp() && (++tries % 3) == 0)
+            {
+                Serial.println("[ETH] relance de l'auto-négociation du PHY (reset PHYCFGR, tous modes)");
+                w5500Write(W5500_PHYCFGR, 0x78);   // RST=0, OPMD=1, OPMDC=111 : reset
+                delay(5);
+                w5500Write(W5500_PHYCFGR, 0xF8);   // RST=1, OPMD=1, OPMDC=111 : auto-négociation
+            }
         }
 
         if (connected() && !servicesUp)
