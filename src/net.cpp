@@ -32,6 +32,7 @@ namespace net
         volatile bool ethLink = false;
         volatile bool wifiIp = false;
         bool wifiStarted = false;
+        bool ethBegun = false;      // ETH.begin() a réussi (W5500 détecté)
         uint32_t bootMs = 0;
         WebServer web(80);
         bool servicesUp = false;
@@ -435,7 +436,10 @@ m.textContent='Envoi en cours…';x.open('POST','/update');x.send(d)}
             oled.setFont(u8g2_font_6x10_tf);
             String l1 = String("Kincony ") + nx::modelName() + " KNX+Modbus";
             oled.drawStr(0, 10, l1.c_str());
-            String ip = ethIp ? ETH.localIP().toString() : wifiIp ? "W " + WiFi.localIP().toString() : String("pas de reseau");
+            String ip = ethIp ? ETH.localIP().toString() : wifiIp ? "W " + WiFi.localIP().toString()
+                       : !ethBegun ? String("ETH: echec init W5500")
+                       : !ETH.linkUp() ? String("ETH: pas de lien")
+                       : String("ETH: lien OK, att. DHCP");
             oled.drawStr(0, 22, ip.c_str());
             String l3 = "KNX " + knxapp::individualAddress() + (knxapp::progMode() ? " PROG" : "");
             oled.drawStr(0, 34, l3.c_str());
@@ -477,8 +481,13 @@ m.textContent='Envoi en cours…';x.open('POST','/update');x.send(d)}
         }
 #endif
         Network.onEvent(onEvent);
-        ETH.begin(ETH_PHY_W5500, ETH_PHY_ADDR_W5500, ETH_PIN_CS, ETH_PIN_IRQ, ETH_PIN_RST,
-                  SPI3_HOST, ETH_PIN_SCK, ETH_PIN_MISO, ETH_PIN_MOSI);
+        ethBegun = ETH.begin(ETH_PHY_W5500, ETH_PHY_ADDR_W5500, ETH_PIN_CS, ETH_PIN_IRQ, ETH_PIN_RST,
+                             SPI3_HOST, ETH_PIN_SCK, ETH_PIN_MISO, ETH_PIN_MOSI);
+        if (ethBegun)
+            Serial.printf("[ETH] W5500 initialisé, MAC %s, %s\n", ETH.macAddress().c_str(),
+                          cfg.dhcp ? "DHCP" : "IP fixe");
+        else
+            Serial.println("[ETH] ÉCHEC d'initialisation du W5500 (SPI / brochage)");
         if (!cfg.dhcp && cfg.ip)
             ETH.config(toIp(cfg.ip), toIp(cfg.gw), toIp(cfg.mask), toIp(cfg.dns));
         if (cfg.wifiMode == 2)
@@ -516,6 +525,17 @@ m.textContent='Envoi en cours…';x.open('POST','/update');x.send(d)}
                 if (!wifiStarted && millis() - ethDownSince > 30000)
                     startWifi();
             }
+        }
+
+        // diagnostic : état Ethernet toutes les 10 s tant qu'il n'y a pas d'adresse
+        static uint32_t lastDiag = 0;
+        if (!ethIp && millis() - lastDiag > 10000)
+        {
+            lastDiag = millis();
+            Serial.printf("[ETH] init=%s lien=%s %s MAC=%s IP=%s\n", ethBegun ? "OK" : "ECHEC",
+                          ethBegun && ETH.linkUp() ? "OUI" : "NON",
+                          ethBegun && ETH.linkUp() ? (String(ETH.linkSpeed()) + "Mb " + (ETH.fullDuplex() ? "FD" : "HD")).c_str() : "",
+                          ethBegun ? ETH.macAddress().c_str() : "-", ETH.localIP().toString().c_str());
         }
 
         if (connected() && !servicesUp)
