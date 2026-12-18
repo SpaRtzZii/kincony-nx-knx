@@ -34,6 +34,39 @@ namespace net
         volatile bool wifiIp = false;
         bool wifiStarted = false;
         bool ethBegun = false;      // ETH.begin() a réussi (W5500 détecté)
+
+        IPAddress toIp(uint32_t v);
+
+        // Réglages SPI essayés successivement tant qu'aucun lien n'est vu (20 s chacun)
+        struct EthTry
+        {
+            spi_host_device_t host;
+            uint8_t mhz;
+            int irq;
+            const char* label;
+        };
+        const EthTry ETH_TRIES[] = {
+            {SPI3_HOST, 20, ETH_PIN_IRQ, "SPI3 20MHz IRQ"},
+            {SPI3_HOST, 8, ETH_PIN_IRQ, "SPI3 8MHz IRQ"},
+            {SPI3_HOST, 8, -1, "SPI3 8MHz sans IRQ"},
+            {SPI2_HOST, 8, ETH_PIN_IRQ, "SPI2 8MHz IRQ"},
+            {SPI2_HOST, 4, -1, "SPI2 4MHz sans IRQ"},
+        };
+        constexpr int ETH_NB_TRIES = sizeof(ETH_TRIES) / sizeof(ETH_TRIES[0]);
+        int ethTry = 0;
+        uint32_t ethTryStart = 0;
+
+        bool ethStart(int i)
+        {
+            const EthTry& t = ETH_TRIES[i];
+            bool ok = ETH.begin(ETH_PHY_W5500, ETH_PHY_ADDR_W5500, ETH_PIN_CS, t.irq, ETH_PIN_RST, t.host,
+                                ETH_PIN_SCK, ETH_PIN_MISO, ETH_PIN_MOSI, t.mhz);
+            ethTryStart = millis();
+            Serial.printf("[ETH] essai %d/%d : %s -> %s\n", i + 1, ETH_NB_TRIES, t.label, ok ? "init OK" : "init ECHEC");
+            if (ok && !cfg.dhcp && cfg.ip)
+                ETH.config(toIp(cfg.ip), toIp(cfg.gw), toIp(cfg.mask), toIp(cfg.dns));
+            return ok;
+        }
         uint32_t bootMs = 0;
         WebServer web(80);
         bool servicesUp = false;
@@ -85,7 +118,7 @@ namespace net
                 break;
             case ARDUINO_EVENT_ETH_CONNECTED:
                 ethLink = true;
-                Serial.println("[ETH] lien actif");
+                Serial.printf("[ETH] lien actif avec le réglage « %s »\n", ETH_TRIES[ethTry].label);
                 break;
             case ARDUINO_EVENT_ETH_GOT_IP:
                 Serial.printf("[ETH] IP %s\n", ETH.localIP().toString().c_str());
@@ -470,7 +503,7 @@ m.textContent='Envoi en cours…';x.open('POST','/update');x.send(d)}
             oled.drawStr(0, 10, l1.c_str());
             String ip = ethIp ? ETH.localIP().toString() : wifiIp ? "W " + WiFi.localIP().toString()
                        : !ethBegun ? String("ETH: echec init W5500")
-                       : !ETH.linkUp() ? String("ETH: pas de lien")
+                       : !ETH.linkUp() ? String("ETH essai ") + (ethTry + 1) + ": pas de lien"
                        : String("ETH: lien OK, att. DHCP");
             oled.drawStr(0, 22, ip.c_str());
             String l3 = "KNX " + knxapp::individualAddress() + (knxapp::progMode() ? " PROG" : "");
@@ -513,15 +546,12 @@ m.textContent='Envoi en cours…';x.open('POST','/update');x.send(d)}
         }
 #endif
         Network.onEvent(onEvent);
-        ethBegun = ETH.begin(ETH_PHY_W5500, ETH_PHY_ADDR_W5500, ETH_PIN_CS, ETH_PIN_IRQ, ETH_PIN_RST,
-                             SPI3_HOST, ETH_PIN_SCK, ETH_PIN_MISO, ETH_PIN_MOSI);
+        ethBegun = ethStart(0);
         if (ethBegun)
             Serial.printf("[ETH] W5500 initialisé, MAC %s, %s\n", ETH.macAddress().c_str(),
                           cfg.dhcp ? "DHCP" : "IP fixe");
         else
             Serial.println("[ETH] ÉCHEC d'initialisation du W5500 (SPI / brochage)");
-        if (!cfg.dhcp && cfg.ip)
-            ETH.config(toIp(cfg.ip), toIp(cfg.gw), toIp(cfg.mask), toIp(cfg.dns));
         if (cfg.wifiMode == 2)
             startWifi();
     }
@@ -573,15 +603,15 @@ m.textContent='Envoi en cours…';x.open('POST','/update');x.send(d)}
             Serial.printf("[ETH] W5500 VERSIONR=%s0x%02X (attendu 0x04) %s\n", okV ? "" : "(lecture KO) ",
                           (unsigned)(ver & 0xFF), okP ? phyText(phy).c_str() : "PHYCFGR lecture KO");
 
-            // Relance de l'auto-négociation (toutes les 30 s tant qu'il n'y a pas de lien)
-            static uint8_t tries = 0;
-            if (ethBegun && !ETH.linkUp() && (++tries % 3) == 0)
-            {
-                Serial.println("[ETH] relance de l'auto-négociation du PHY (reset PHYCFGR, tous modes)");
-                w5500Write(W5500_PHYCFGR, 0x78);   // RST=0, OPMD=1, OPMDC=111 : reset
-                delay(5);
-                w5500Write(W5500_PHYCFGR, 0xF8);   // RST=1, OPMD=1, OPMDC=111 : auto-négociation
-            }
+        }
+
+        // Pas de lien après 20 s : réglage SPI suivant
+        if (!ETH.linkUp() && !ethIp && ethTry + 1 < ETH_NB_TRIES && millis() - ethTryStart > 20000)
+        {
+            Serial.printf("[ETH] pas de lien avec « %s », essai suivant\n", ETH_TRIES[ethTry].label);
+            ETH.end();
+            delay(200);
+            ethBegun = ethStart(++ethTry);
         }
 
         if (connected() && !servicesUp)
