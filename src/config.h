@@ -9,7 +9,7 @@
 #define FW_NAME            "Kincony-NX-KNX"
 #define HOSTNAME           "kincony-nx"    // mDNS : kincony-nx.local
 
-// ---- Ethernet W5500 (SPI) ----
+// ---- Ethernet W5500 (bus SPI2 à 8 MHz, voir net.cpp) ----
 #define ETH_PIN_CS         41
 #define ETH_PIN_SCK        42
 #define ETH_PIN_MOSI       43
@@ -29,7 +29,7 @@
 #define I2C_PIN_SDA        18
 #define I2C_PIN_SCL        17
 
-// ---- LoRa (SX1278, bus SPI2/FSPI) ----
+// ---- LoRa (SX1278, bus SPI3/HSPI) ----
 #define LORA_PIN_SCK       13
 #define LORA_PIN_MOSI      12
 #define LORA_PIN_MISO      11
@@ -39,7 +39,7 @@
 
 // ---- Carte SD : brochage SPI de la carte, exploité en SDMMC 1 bit ----
 // (SCK->CLK, MOSI->CMD, MISO->D0, CS->D3 maintenu haut). Les deux bus SPI
-// généraux sont déjà pris par le W5500 et le LoRa.
+// généraux sont déjà pris par le W5500 (SPI2) et le LoRa (SPI3).
 #define SD_PIN_CLK         39
 #define SD_PIN_CMD         40
 #define SD_PIN_D0          38

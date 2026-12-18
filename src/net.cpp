@@ -45,12 +45,13 @@ namespace net
             int irq;
             const char* label;
         };
+        // Validé sur N60 (18/12/2026) : SPI2 à 8 MHz. Avec SPI3 à 20 MHz, le W5500 répond à la
+        // lecture de version mais ses écritures échouent (PHY bloqué en reset, PHYCFGR=0x10).
+        // Le second réglage n'est qu'un secours, sur l'autre bus (un bus déjà initialisé
+        // ne peut pas être réutilisé après ETH.end()).
         const EthTry ETH_TRIES[] = {
-            {SPI3_HOST, 20, ETH_PIN_IRQ, "SPI3 20MHz IRQ"},
-            {SPI3_HOST, 8, ETH_PIN_IRQ, "SPI3 8MHz IRQ"},
-            {SPI3_HOST, 8, -1, "SPI3 8MHz sans IRQ"},
             {SPI2_HOST, 8, ETH_PIN_IRQ, "SPI2 8MHz IRQ"},
-            {SPI2_HOST, 4, -1, "SPI2 4MHz sans IRQ"},
+            {SPI3_HOST, 8, ETH_PIN_IRQ, "SPI3 8MHz IRQ"},
         };
         constexpr int ETH_NB_TRIES = sizeof(ETH_TRIES) / sizeof(ETH_TRIES[0]);
         int ethTry = 0;
@@ -86,14 +87,6 @@ namespace net
                 return false;
             esp_eth_phy_reg_rw_data_t rw = {reg, &val};
             return esp_eth_ioctl(ETH.handle(), ETH_CMD_READ_PHY_REG, &rw) == ESP_OK;
-        }
-
-        bool w5500Write(uint32_t reg, uint32_t val)
-        {
-            if (!ETH.handle())
-                return false;
-            esp_eth_phy_reg_rw_data_t rw = {reg, &val};
-            return esp_eth_ioctl(ETH.handle(), ETH_CMD_WRITE_PHY_REG, &rw) == ESP_OK;
         }
 
         // PHYCFGR : bit7 RST (0 = reset), bit6 OPMD (1 = config. par registre), bits5-3 OPMDC,
@@ -591,7 +584,7 @@ m.textContent='Envoi en cours…';x.open('POST','/update');x.send(d)}
 
         // diagnostic : état Ethernet toutes les 10 s tant qu'il n'y a pas d'adresse
         static uint32_t lastDiag = 0;
-        if (!ethIp && millis() - lastDiag > 10000)
+        if (!ethIp && millis() - lastDiag > 30000)
         {
             lastDiag = millis();
             Serial.printf("[ETH] init=%s lien=%s %s MAC=%s IP=%s\n", ethBegun ? "OK" : "ECHEC",

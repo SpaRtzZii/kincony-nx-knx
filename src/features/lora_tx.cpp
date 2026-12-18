@@ -1,4 +1,4 @@
-// Émission LoRa (module SX1278 de la carte) des mesures, en trames texte lisibles :
+// Émission LoRa (module SX1278 de la carte, bus SPI3) des mesures, en trames texte lisibles :
 //   NX1;<hôte>;<modèle>;P=<W>;E=<kWh>                          (totaux)
 //   NX1;<hôte>;C<n>;U=<V>;F=<Hz>;P=<W>;E=<kWh>                  (par puce)
 //   NX1;<hôte>;C<n>;I=a,b,…;P=a,b,…;E=a,b,…                     (circuits de la puce n)
@@ -16,7 +16,8 @@ namespace lora_tx
 {
     namespace
     {
-        SPIClass loraSpi(FSPI);
+        // Bus SPI3 (HSPI) : SPI2 (FSPI) est utilisé par le W5500
+        SPIClass loraSpi(HSPI);
         bool ok = false;
         uint32_t lastCycle = 0;
         uint32_t sent = 0;
