@@ -155,6 +155,10 @@ python3 scripts/package_release.py   # paquet de release au format OpenKNX
 
 Retours bienvenus dans les [Issues](../../issues).
 
+## Contribuer et sécurité
+
+Pull requests bienvenues, voir [CONTRIBUTING.md](CONTRIBUTING.md). Pour signaler une faille : [SECURITY.md](SECURITY.md) (signalement privé, pas de ticket public).
+
 ## Licence et crédits
 
 GPL-3.0 (imposée par la pile KNX).

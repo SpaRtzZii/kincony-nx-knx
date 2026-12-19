@@ -9,14 +9,21 @@ on:
   release:
     types: [published]   # release créée depuis la page GitHub : le paquet y est ajouté
 
+# Droits minimaux par défaut : seul le job « release » peut écrire dans le dépôt.
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-python@v5
         with:
@@ -49,14 +56,30 @@ jobs:
         run: python3 scripts/package_release.py
 
       - uses: actions/upload-artifact@v4
-        continue-on-error: true   # un quota de stockage plein ne doit pas bloquer la release
+        # quota de stockage plein : non bloquant, sauf pour une release qui a besoin du paquet
+        continue-on-error: ${{ !startsWith(github.ref, 'refs/tags/v') }}
         with:
           name: KinconyNx-KNX-${{ github.sha }}
           path: KinconyNx-KNX-Release-*.zip
           retention-days: 5
 
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v') && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: .github
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: KinconyNx-KNX-${{ github.sha }}
+
       - name: Publier la release
-        if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
           files: KinconyNx-KNX-Release-*.zip
