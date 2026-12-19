@@ -47,9 +47,11 @@ jobs:
         run: python3 scripts/package_release.py
 
       - uses: actions/upload-artifact@v4
+        continue-on-error: true   # un quota de stockage plein ne doit pas bloquer la release
         with:
           name: KinconyNx-KNX-${{ github.sha }}
           path: KinconyNx-KNX-Release-*.zip
+          retention-days: 5
 
       - name: Publier la release
         if: startsWith(github.ref, 'refs/tags/v')

@@ -1,3 +1,3 @@
 // Généré par tools/gen_knx.py depuis le fichier VERSION
 #pragma once
-#define FW_VERSION_STR "1.0.0"
+#define FW_VERSION_STR "0.9.0"

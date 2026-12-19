@@ -3,7 +3,26 @@
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versions : [SemVer](https://semver.org/lang/fr/).
 La version de l'application ETS (`APP_VERSION` dans `tools/gen_knx.py`) n'augmente que si la structure ETS change.
 
-## [1.0.0] – non publiée
+## [0.9.0] – 2026-12-19
+
+Première version publique, **testée sur un Kincony N60** pour la partie Modbus TCP.
+La partie KNX (programmation ETS, échanges avec le bus) n'est pas encore testée sur matériel.
+
+### État des tests
+- Validé sur N60 : Ethernet (DHCP), liaison avec l'ARM (115200 bauds), décodage des registres
+  (ordre des mots, énergie au format flottant), Modbus TCP lu par Home Assistant (tableau de bord Énergie),
+  page web, mise à jour par `/update`, écran OLED, import de l'application dans le catalogue ETS 6.
+- Non testé : programmation et objets KNX, Wi-Fi, carte SD, LoRa, capteur I2C, GPIO, modèles N10/N20/N30.
+
+### Corrigé
+- Ethernet : le W5500 ne s'initialisait pas sur le bus SPI3 à 20 MHz (PHY bloqué, aucun lien).
+  Il fonctionne désormais sur le bus SPI2 à 8 MHz ; le LoRa passe sur SPI3.
+
+### Modifié
+- Nouvelle page web : état sous forme de pastilles, vignettes (tension, fréquence, circuits en charge,
+  température), circuits groupés par puce, circuits à 0 grisés ou masquables, puissance négative en rouge,
+  mode sombre automatique, valeurs rafraîchies toutes les 5 s sans recharger la page.
+- Diagnostic Ethernet sur l'écran OLED et le port série.
 
 ### Ajouté
 - Firmware unique pour Kincony N10, N20, N30 et N60 (1, 2, 3 ou 6 puces BL0910).
