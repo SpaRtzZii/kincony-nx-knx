@@ -80,7 +80,7 @@ jobs:
           name: KinconyNx-KNX-${{ github.sha }}
 
       - name: Publier la release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           files: KinconyNx-KNX-Release-*.zip
           body_path: .github/release-notes.md
