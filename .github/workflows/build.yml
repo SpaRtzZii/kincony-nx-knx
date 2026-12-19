@@ -6,6 +6,8 @@ on:
     tags: ["v*"]
   pull_request:
   workflow_dispatch:
+  release:
+    types: [published]   # release créée depuis la page GitHub : le paquet y est ajouté
 
 permissions:
   contents: write
