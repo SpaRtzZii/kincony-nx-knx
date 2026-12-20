@@ -97,6 +97,7 @@ Organisation des pages :
 
 - **Général** : modèle, délai de démarrage, format d'énergie, mode CT bidirectionnel, intervalle minimal par objet, limiteur de débit, règles d'envoi par défaut, objets généraux.
 - **Réseau**, **Heure**.
+- **Import / export** : outils décrits ci-dessous.
 - **Paramètres des composants** : Modbus TCP / web / OTA, écran OLED, carte SD, LoRa, capteur I2C, GPIO 15 et 16, RS485.
 - **Puce de comptage 1…6** (selon le modèle) : page de la puce, puis Circuit 1…10 (nom repris dans les objets, règles par défaut ou personnalisées).
 
@@ -118,6 +119,32 @@ Organisation des pages :
 | 10 + 10·(p−1) + 0…6 | Puce p : tension, fréquence, température, FP, énergie, puissance, RAZ | 14.027, 14.033, 9.001, 14.057, 13.010, 14.056, 1.015 |
 | 100 + 4·(n−1) + 0…3 | Circuit n : courant, puissance, énergie (Wh), RAZ | 14.019, 14.056, 13.010, 1.015 |
 
+### Import / export (outils intégrés à ETS 6)
+
+La page **Import / export** contient trois outils, exécutés par ETS lui-même (scripts de l'application,
+comme le Konfigurationstransfer d'OpenKNX) : aucune DCA, aucune licence, aucune installation.
+L'application est au format ETS 6 : elle ne s'importe pas dans ETS 5.
+
+- **Importer les noms des circuits** : dans Excel, rassemblez les noms sur une seule ligne avec
+  `=JOINDRE.TEXTE(";";FAUX;F2:F61)` (anglais : `TEXTJOIN`), copiez le résultat, collez-le dans le champ, choisissez
+  le premier circuit de la liste puis cliquez sur **Importer les noms**. Les circuits nommés sont activés (option).
+  Un nom vide laisse le circuit inchangé ; au-delà de 30 octets, le nom est raccourci et signalé dans le compte rendu.
+- **Exporter** : produit une chaîne `KinconyNx|1|…` à garder dans un fichier texte. Par défaut, seuls les paramètres
+  modifiés sont exportés, sans le réseau ni le mot de passe (pour pouvoir recopier la configuration dans un autre module).
+- **Importer** : colle une chaîne exportée ; les paramètres présents remplacent les réglages actuels, les autres ne
+  changent pas. Enregistrez le projet ETS avant : l'annulation d'ETS ne couvre pas toujours une importation complète.
+
+Les objets de groupe et leurs adresses ne font pas partie de l'export.
+Le sens de circulation est **Excel → ETS → module** : ETS reste la référence de la configuration.
+
+### OpenKNX Toolbox
+
+Le paquet de release suit le format OpenKNX (`data/content.xml`, application ETS dans `data/`, firmware dans
+`Firmware/`). La Toolbox modifiée *Community Translations for OpenKNX* (pas encore publique) l'affiche dans le
+**Gestionnaire de firmwares** parmi ses dépôts tiers : téléchargement de la release, **Créer le knxprod**, puis flash
+USB (`.factory.bin`) ou OTA (`.bin`). La Toolbox officielle ne liste que les applications OpenKNX : utilisez alors
+`ETS-Applikation/Build-knxprod.ps1` du paquet.
+
 ### Topologie
 
 Le module est un **appareil KNX IP** en routage multicast. Pour atteindre le bus TP, il faut un **routeur KNX IP** avec routage non sécurisé. **Une interface IP seule (tunneling) ne relaie pas le multicast.** Dans ETS, placez le module sur une ligne IP.
@@ -136,6 +163,7 @@ python3 scripts/package_release.py   # paquet de release au format OpenKNX
 ```
 
 - `tools/gen_knx.py` est la **source unique** de l'application ETS, des offsets firmware et des YAML. Ne modifiez pas les fichiers générés à la main.
+- `tools/ets_script.js` contient les scripts des boutons ETS ; `gen_knx.py` l'insère dans l'application avec la liste des paramètres.
 - Brochage et réglages : `src/config.h`.
 
 ### Publier une version

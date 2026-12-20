@@ -12,7 +12,7 @@ Ainsi les offsets mémoire ETS et ceux lus par le firmware ne peuvent pas diverg
 Usage :  python3 tools/gen_knx.py
 """
 from pathlib import Path
-from xml.sax.saxutils import quoteattr
+from xml.sax.saxutils import escape, quoteattr
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parent.parent
 MANU = "M-00FA"            # fabricant "OpenKNX / KNX Association" (usage communautaire)
 OPENKNX_ID = 0xEE          # identifiant privé : à remplacer par un ID réservé si publication
 APP_NUMBER = 0x60          # n° d'application dans l'espace OPENKNX_ID
-APP_VERSION = 0x02         # incrémenter à chaque modification de la structure ETS
+APP_VERSION = 0x03         # incrémenter à chaque modification de la structure ETS
 APPNUM16 = (OPENKNX_ID << 8) | APP_NUMBER
 AID = f"{MANU}_A-{APPNUM16:04X}-{APP_VERSION:02X}-0000"
 HW_SERIAL = f"{APPNUM16:04X}"
@@ -33,7 +33,7 @@ LANG = "fr-FR"
 NB_CHIPS = 6
 CH_PER_CHIP = 10
 NB_CH = NB_CHIPS * CH_PER_CHIP
-NAME_LEN = 16              # nom de circuit (caractères)
+NAME_LEN = 30              # nom de circuit (octets UTF-8)
 
 # ------------------------------------------------------- types de paramètres --
 PTYPES = {}
@@ -59,6 +59,11 @@ def ptype_ip(name, kind="HostAddress"):
     PTYPES[name] = ("ip", 32, kind)
 
 
+def ptype_bigtext(name, bits):
+    # texte sans mémoire dans l'appareil (champ de travail des outils ETS)
+    PTYPES[name] = ("text", bits, None)
+
+
 ptype_enum("YesNo", [(0, "Non"), (1, "Oui")])
 ptype_check("Check")
 MODELS = [(0, "Détection automatique"), (1, "N10 – 10 circuits"), (2, "N20 – 20 circuits"),
@@ -72,7 +77,7 @@ ptype_num("Seconds8", 8, 0, 255)
 ptype_num("Minutes8", 8, 0, 255)
 ptype_num("U16", 16, 0, 65535)
 ptype_num("Rate8", 8, 1, 100)
-ptype_text("Name16", NAME_LEN)
+ptype_text("ChName", NAME_LEN)
 ptype_text("Text16", 16)
 ptype_text("Text24", 24)
 ptype_text("Text32", 32)
@@ -97,6 +102,11 @@ ptype_enum("I2cSensor", [(0, "Aucun"), (1, "Détection automatique"), (2, "SHT3x
                          (3, "SHT4x (0x44)"), (4, "AHT10/AHT20 (0x38)")])
 ptype_enum("GpioMode", [(0, "Inutilisée"), (1, "Entrée binaire"), (2, "Sortie (commutation)")])
 ptype_enum("GpioStart", [(0, "Désactivée"), (1, "Activée"), (2, "Dernier état")])
+# outils ETS (import des noms, export / import de configuration)
+ptype_bigtext("ToolInput", 1048568)      # taille maximale acceptée par ETS
+ptype_bigtext("ToolResult", 262144)
+ptype_num("ChStart", 8, 1, 60)
+ptype_enum("ExportScope", [(0, "Seulement les paramètres modifiés"), (1, "Tous les paramètres")])
 
 # -------------------------------------------------------------- paramètres ----
 PARAMS = []          # dict(id, name, type, text, default, offset, size_bytes)
@@ -225,7 +235,7 @@ CH = []
 for n in range(1, NB_CH + 1):
     d = {}
     d["Active"] = param(f"Ch{n}Active", "YesNo", "Circuit actif", 0)
-    d["Name"] = param(f"Ch{n}Name", "Name16", "Nom du circuit", "")
+    d["Name"] = param(f"Ch{n}Name", "ChName", "Nom du circuit", "")
     d["Mode"] = param(f"Ch{n}Mode", "ChMode", "Règles d'envoi", 0)
     d["CurThr"] = param(f"Ch{n}CurThr", "U16", "Courant – envoi sur variation de (mA, 0 = non)", 200)
     d["PowThr"] = param(f"Ch{n}PowThr", "U16", "Puissance – envoi sur variation de (W, 0 = non)", 50)
@@ -238,6 +248,33 @@ for n in range(1, NB_CH + 1):
     CH.append(d)
 
 PARAM_SIZE = _offset
+
+# Paramètres « virtuels » des outils : enregistrés dans le projet ETS, jamais envoyés à l'appareil
+VPARAMS = []
+
+
+def vparam(name, ptype, text, default):
+    global _pid
+    _pid += 1
+    p = dict(id=_pid, name=name, type=ptype, text=text, default=default, virtual=True)
+    VPARAMS.append(p)
+    return p
+
+
+T = {}
+T["NamesInput"] = vparam("ToolNamesInput", "ToolInput", "Noms à importer (séparés par ;)", "")
+T["NamesStart"] = vparam("ToolNamesStart", "ChStart", "Premier circuit de la liste", 1)
+T["NamesActivate"] = vparam("ToolNamesActivate", "YesNo", "Activer les circuits nommés", 1)
+T["NamesResult"] = vparam("ToolNamesResult", "ToolResult", "Compte rendu", "")
+T["ExportScope"] = vparam("ToolExportScope", "ExportScope", "Contenu de l'export", 0)
+T["ExportNet"] = vparam("ToolExportNet", "YesNo", "Inclure le réseau et le mot de passe (même appareil uniquement)", 0)
+T["ExportOutput"] = vparam("ToolExportOutput", "ToolInput", "Chaîne de configuration", "")
+T["ExportResult"] = vparam("ToolExportResult", "ToolResult", "Compte rendu", "")
+T["ImportInput"] = vparam("ToolImportInput", "ToolInput", "Chaîne de configuration à importer", "")
+T["ImportResult"] = vparam("ToolImportResult", "ToolResult", "Compte rendu", "")
+
+# Réglages propres à un appareil, exclus de l'export par défaut
+NETWORK_KEYS = ["IpMode", "IpAddr", "IpMask", "IpGw", "IpDns", "Hostname", "WifiMode", "WebPass"]
 
 # ------------------------------------------------------ objets de communication
 # (numéro, nom, texte, fonction, taille, dpt, flags)  flags : C R W T U I
@@ -364,6 +401,9 @@ def xml_ptypes():
 
 def xml_params():
     out = []
+    for p in VPARAMS:
+        out.append(f'              <Parameter Id={a(p_id(p))} Name={a(p["name"])} '
+                   f'ParameterType={a(pt_id(p["type"]))} Text={a(p["text"])} Value={a(p["default"])} />')
     for p in PARAMS:
         out.append(f'              <Parameter Id={a(p_id(p))} Name={a(p["name"])} '
                    f'ParameterType={a(pt_id(p["type"]))} Text={a(p["text"])} Value={a(p["default"])}>')
@@ -373,7 +413,7 @@ def xml_params():
 
 
 def xml_paramrefs():
-    return [f'              <ParameterRef Id={a(pr_id(p))} RefId={a(p_id(p))} />' for p in PARAMS]
+    return [f'              <ParameterRef Id={a(pr_id(p))} RefId={a(p_id(p))} />' for p in VPARAMS + PARAMS]
 
 
 def flag(fl, c):
@@ -431,8 +471,15 @@ def K(n):
     return ("ko", n)
 
 
-def SEP(t):
-    return ("sep", t)
+def SEP(t, hint=None):
+    return ("sep", t, hint)
+
+
+_btn = [0]
+
+
+def BTN(text, handler, **ctx):
+    return ("btn", text, handler, ctx)
 
 
 def page_general():
@@ -466,6 +513,36 @@ def page_time():
         P(X["TimeSrc"]),
         W(X["TimeSrc"], "1", [K(XKO["DateTime"])]),
         W(X["TimeSrc"], "2", [P(X["NtpServer"])]),
+    ]
+
+
+def page_tools():
+    return [
+        SEP("Importer les noms des circuits", "Headline"),
+        SEP("Dans Excel, rassemblez les noms sur une seule ligne, par exemple : =JOINDRE.TEXTE(\";\";FAUX;F2:F61) "
+            "(en anglais : TEXTJOIN). Copiez le résultat, collez-le ci-dessous puis cliquez sur « Importer les noms ». "
+            f"Un nom vide laisse le circuit inchangé ; un nom trop long est raccourci à {NAME_LEN} octets "
+            "(les lettres accentuées comptent pour 2)."),
+        P(T["NamesInput"]), P(T["NamesStart"]), P(T["NamesActivate"]),
+        BTN("Importer les noms", "kxBtnImportNames", p_input=T["NamesInput"], p_start=T["NamesStart"],
+            p_activate=T["NamesActivate"], p_result=T["NamesResult"]),
+        P(T["NamesResult"]),
+        SEP("", "HorizontalRuler"),
+        SEP("Sauvegarder la configuration", "Headline"),
+        SEP("Produit une chaîne de texte à conserver dans un fichier. Elle permet de restaurer ces réglages, "
+            "ou de les recopier dans un autre Kincony N10 à N60. Les objets de groupe et leurs adresses ne sont pas inclus."),
+        P(T["ExportScope"]), P(T["ExportNet"]),
+        BTN("Exporter", "kxBtnExport", p_all=T["ExportScope"], p_network=T["ExportNet"],
+            p_output=T["ExportOutput"], p_result=T["ExportResult"]),
+        P(T["ExportOutput"]), P(T["ExportResult"]),
+        SEP("", "HorizontalRuler"),
+        SEP("Restaurer une configuration", "Headline"),
+        SEP("Collez une chaîne produite par « Exporter », puis cliquez sur « Importer ». Les paramètres présents "
+            "dans la chaîne remplacent les réglages actuels ; les autres ne changent pas. Pensez à enregistrer "
+            "le projet ETS avant : l'annulation d'ETS ne couvre pas toujours une importation complète.", "Information"),
+        P(T["ImportInput"]),
+        BTN("Importer", "kxBtnImport", p_input=T["ImportInput"], p_result=T["ImportResult"]),
+        P(T["ImportResult"]),
     ]
 
 
@@ -567,7 +644,14 @@ def render_items(items, I, out):
             out.append(prr(it[1], I))
         elif it[0] == "sep":
             _ids["ps"] += 1
-            out.append(f'{I}<ParameterSeparator Id="{AID}_PS-{_ids["ps"]}" Text={a(it[1])} />')
+            hint = f' UIHint="{it[2]}"' if it[2] else ""
+            out.append(f'{I}<ParameterSeparator Id="{AID}_PS-{_ids["ps"]}" Text={a(it[1])}{hint} />')
+        elif it[0] == "btn":
+            _btn[0] += 1
+            _, text, handler, ctx = it
+            params = "{ " + ", ".join(f'"{k}": "{v["name"]}"' for k, v in ctx.items()) + " }"
+            out.append(f'{I}<Button Id="{AID}_B-{_btn[0]}" Text={a(text)} EventHandler="{handler}" '
+                       f'EventHandlerParameters={a(params)} />')
         elif it[0] == "ko":
             out.append(korr(it[1], I))
         else:
@@ -593,6 +677,7 @@ def xml_dynamic():
     render_block("General", "Général", page_general(), I + "  ", out)
     render_block("Network", "Réseau", page_network(), I + "  ", out)
     render_block("Time", "Heure", page_time(), I + "  ", out)
+    render_block("Tools", "Import / export", page_tools(), I + "  ", out)
     out.append(f"{I}</ChannelIndependentBlock>")
 
     # Groupe « Paramètres des composants »
@@ -675,6 +760,7 @@ def build_xml():
     L.append(f'                <LdCtrlWriteRelMem ObjIdx="4" Offset="0" Size="{PARAM_SIZE}" Verify="true" />')
     L.append('              </LoadProcedure>')
     L.append('            </LoadProcedures>')
+    L.append('            <Script>' + escape(build_script()) + '</Script>')
     L.append('            <Options />')
     L.append('          </Static>')
     L.append('          <Dynamic>')
@@ -705,6 +791,20 @@ def build_xml():
     L.append('  </ManufacturerData>')
     L.append('</KNX>')
     return "\n".join(L) + "\n"
+
+
+# ============================================================== script ETS ===
+def build_script():
+    import json
+    data = [
+        "// ---- tables générées par tools/gen_knx.py ----",
+        "var kxParams = " + json.dumps([[p["name"], str(p["default"])] for p in PARAMS], ensure_ascii=False) + ";",
+        "var kxNetwork = " + json.dumps({k: True for k in NETWORK_KEYS}) + ";",
+        f"var kxNameLen = {NAME_LEN};",
+        f"var kxChannels = {NB_CH};",
+        "var kxModels = " + json.dumps({str(v): (v * CH_PER_CHIP) for v, _ in MODELS if v}) + ";",
+    ]
+    return "\n" + (ROOT / "tools" / "ets_script.js").read_text(encoding="utf-8") + "\n" + "\n".join(data) + "\n"
 
 
 # ================================================================ header C ===

@@ -5,13 +5,13 @@
 #define NX_OPENKNX_ID      0xEE
 #define NX_APP_NUMBER      0x60
 #define NX_APP_NUMBER16    0xEE60
-#define NX_APP_VERSION     0x02
+#define NX_APP_VERSION     0x03
 #define NX_ORDER_NUMBER    "KINCONY-NX"
-#define NX_PARAM_SIZE      2100
+#define NX_PARAM_SIZE      2940
 #define NX_MAX_CHIPS        6
 #define NX_CH_PER_CHIP     10
 #define NX_NB_CH           60
-#define NX_NAME_LEN        16
+#define NX_NAME_LEN        30
 
 // ---- paramètres généraux (offset, taille) ----
 #define P_Model              0   // 1 o – Modèle Kincony
@@ -122,18 +122,18 @@
 
 // ---- paramètres de circuit : P_CH(n, champ), n = 0..59 ----
 #define P_CH_BASE          300
-#define P_CH_STEP          30
+#define P_CH_STEP          44
 #define PCH_Active           0   // 1 o
-#define PCH_Name             1   // 16 o
-#define PCH_Mode            17   // 1 o
-#define PCH_CurThr          18   // 2 o
-#define PCH_PowThr          20   // 2 o
-#define PCH_EnThr           22   // 2 o
-#define PCH_Cycle           24   // 2 o
-#define PCH_KoCur           26   // 1 o
-#define PCH_KoPow           27   // 1 o
-#define PCH_KoEn            28   // 1 o
-#define PCH_KoReset         29   // 1 o
+#define PCH_Name             1   // 30 o
+#define PCH_Mode            31   // 1 o
+#define PCH_CurThr          32   // 2 o
+#define PCH_PowThr          34   // 2 o
+#define PCH_EnThr           36   // 2 o
+#define PCH_Cycle           38   // 2 o
+#define PCH_KoCur           40   // 1 o
+#define PCH_KoPow           41   // 1 o
+#define PCH_KoEn            42   // 1 o
+#define PCH_KoReset         43   // 1 o
 #define P_CH(n, f)    (P_CH_BASE + (n) * P_CH_STEP + PCH_##f)
 
 // ---- objets de communication ----

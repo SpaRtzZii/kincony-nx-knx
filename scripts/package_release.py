@@ -65,7 +65,9 @@ def main():
     lines = ['<?xml version="1.0" encoding="UTF-8"?>', "<Content>",
              f'    <ETSapp Name="{APP}" XmlFile="{APP}.xml" />', "    <Products>"]
     for m in MODELS:
-        lines.append(f'         <Product Name="Kincony-{m}" Firmware="../Firmware/{DEVICE}/{FW}.factory.bin" '
+        # Convention OpenKNX Toolbox : on désigne l'image applicative (.bin), envoyée telle quelle en OTA ;
+        # pour le flash USB, la Toolbox prend d'elle-même le .factory.bin placé à côté.
+        lines.append(f'         <Product Name="Kincony-{m}" Firmware="../Firmware/{DEVICE}/{FW}.bin" '
                      f'Processor="ESP32" />')
     lines += ["    </Products>", "</Content>"]
     (data / "content.xml").write_text("\n".join(lines) + "\n", encoding="utf-8")

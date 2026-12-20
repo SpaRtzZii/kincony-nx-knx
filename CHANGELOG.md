@@ -3,6 +3,26 @@
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versions : [SemVer](https://semver.org/lang/fr/).
 La version de l'application ETS (`APP_VERSION` dans `tools/gen_knx.py`) n'augmente que si la structure ETS change.
 
+## [0.10.0] – 2026-12-20
+
+**Application ETS version 3** : réimporter le `.knxprod` et mettre à jour le firmware **avant** de programmer avec ETS
+(le firmware 0.9.0 refuse une application version 3, et inversement).
+
+### Ajouté
+- Page ETS **Import / export** (ETS 6, scripts intégrés à l'application, sans DCA ni licence) :
+  - **import des noms des circuits** depuis une liste séparée par `;` (par exemple `=JOINDRE.TEXTE(";";FAUX;F2:F61)`
+    dans Excel), à partir du circuit choisi, avec activation des circuits nommés et compte rendu ;
+  - **export** de la configuration en une chaîne de texte (seulement les paramètres modifiés ou tous ;
+    réseau et mot de passe exclus par défaut) et **import** de cette chaîne, sur le même appareil ou un autre N10 à N60.
+- Compatibilité avec l'**OpenKNX Toolbox** modifiée (Community Translations for OpenKNX) : le dépôt figure dans
+  sa liste de dépôts tiers (AppId `$EE60`).
+
+### Modifié
+- Nom de circuit porté de 16 à **30 octets** (lettres accentuées = 2 octets).
+- `content.xml` désigne l'image applicative `firmware-KinconyNx.bin`, comme les releases OpenKNX : la Toolbox
+  l'envoie telle quelle en OTA et prend d'elle-même le `.factory.bin` pour un flash USB.
+- Les scripts ETS sont dans un fichier séparé, `tools/ets_script.js`, inclus à la génération.
+
 ## [0.9.0] – 2026-12-19
 
 Première version publique, **testée sur un Kincony N60** pour la partie Modbus TCP.
